@@ -71,12 +71,12 @@ Without this, each confirmed booking has an **Add to Google Calendar** button in
 1. At console.cloud.google.com, create a project and enable **Google Calendar API** and **Google Sheets API**.
 2. Create a **service account**, add a JSON key, and save it on the VPS as `secrets/google-service-account.json`. The app runs as user 1000, so run `chown 1000 secrets/google-service-account.json && chmod 600 secrets/google-service-account.json`.
 3. In Google Calendar, share your calendar with the service account's email and allow **Make changes to events**. Copy the calendar ID from its settings.
-4. Share your Google Sheet with the same email as **Editor**. Add a new tab named `Bookings App`. The app adds one row per confirmed booking there and never touches your other tabs. Later edits to a booking don't change its row.
+4. Share your Google Sheet with the same email as **Editor**. Keep **General access** on **Restricted**, because the sheet holds client names and phone numbers. Each new invoice fills in the row with its number on the `Sales` tab. Formula cells are left alone, a row used by another booking is never overwritten, and later edits or balance payments in the app don't change the row.
 5. Fill in the `GOOGLE_` lines in `.env` (the sheet ID is the long code in its link), then run `docker compose up -d`.
 
-Once this is set up, **Customers > Import from Google Sheet** can also read a tab named `Sales` in the same sheet directly, without a CSV file.
+Once this is set up, **Customers > Import from Google Sheet** reads your past sales straight from the `Sales` tab, without a CSV file. Do this once before creating new invoices, so the next invoice number is right.
 
-Columns: invoice no, invoice date, name, phone, venue, state, event date, time, package, price, add-ons, discount, transport, total, deposit, balance.
+The app needs a numbered row for each invoice. When the numbering runs out (the sheet stops at INV-00200), extend the formulas down.
 
 ## Backups
 

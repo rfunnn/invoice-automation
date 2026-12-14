@@ -4,7 +4,7 @@ import { db, type Tx } from "./db";
 import { appSettings, bookings, boothSets, invoices, packages, payments, type Booking } from "./db/schema";
 import { HOLDING, LAST_END, addDays, date, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type Job } from "./domain";
 import { UserError } from "./errors";
-import { appendRow, calendarOn, deleteEvent, sheetOn, upsertEvent } from "./google";
+import { calendarOn, deleteEvent, sheetOn, upsertEvent, writeSalesRow } from "./google";
 import { buildSnapshot } from "./invoice";
 import { getSettings } from "./settings";
 import { notify } from "./telegram";
@@ -286,7 +286,7 @@ export async function syncGoogle(id: string) {
   const errors: string[] = [];
   const done: Partial<Booking> = {};
   if (calendarOn()) await upsertEvent(b).then(() => { done.calendarSyncedAt = new Date(); }, (e: Error) => { errors.push(e.message); });
-  if (sheetOn() && !b.sheetSyncedAt) await appendRow(b, inv).then(() => { done.sheetSyncedAt = new Date(); }, (e: Error) => { errors.push(e.message); });
+  if (sheetOn() && !b.sheetSyncedAt) await writeSalesRow(b, inv).then(() => { done.sheetSyncedAt = new Date(); }, (e: Error) => { errors.push(e.message); });
   await db().update(bookings).set({ ...done, syncError: errors.join(" ") || null }).where(eq(bookings.id, id));
 }
 

@@ -1,13 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { SignJWT, importPKCS8 } from "jose";
-import { invoiceNo, money, time, date, totals } from "./domain";
+import { money, totals } from "./domain";
 import type { Booking, Invoice } from "./db/schema";
+import { fillSalesRow } from "./sheet";
 
 // Small direct client for the two Google APIs we need, using a service account.
 
 export const calendarOn = () => !!(process.env.GOOGLE_SERVICE_ACCOUNT_FILE && process.env.GOOGLE_CALENDAR_ID);
 export const sheetOn = () => !!(process.env.GOOGLE_SERVICE_ACCOUNT_FILE && process.env.GOOGLE_SHEET_ID);
-const sheetTab = () => process.env.GOOGLE_SHEET_TAB || "Bookings App";
 
 let cached: { token: string; until: number } | null = null;
 async function accessToken() {
@@ -76,20 +76,26 @@ export function calendarLink(b: Booking) {
   });
 }
 
+const valuesUrl = () => `https://sheets.googleapis.com/v4/spreadsheets/${process.env.GOOGLE_SHEET_ID}/values`;
+const salesRange = (cells: string) => `'Sales'!${cells}`;
+
 /** Every cell of the hand-kept Sales tab, as shown on screen. */
 export async function readSalesTab(): Promise<string[][]> {
-  const res = await call(`https://sheets.googleapis.com/v4/spreadsheets/${process.env.GOOGLE_SHEET_ID}/values/${encodeURIComponent("'Sales'!A:U")}`, "GET");
+  const res = await call(`${valuesUrl()}/${encodeURIComponent(salesRange("A:U"))}`, "GET");
   await must(res, "Google Sheets");
   return (await res.json()).values ?? [];
 }
 
-export async function appendRow(b: Booking, inv: Invoice) {
-  const t = totals(b);
-  const row = [invoiceNo(inv.number), date(inv.issuedOn), b.name, b.phone, b.venue, b.state, date(b.eventDate),
-    `${time(b.startMin)}-${time(b.endMin!)}`, inv.snapshot.packageName, b.priceSen / 100,
-    b.addons.reduce((n, a) => n + a.sen, 0) / 100, b.discountSen / 100, b.transportSen / 100, t.subtotal / 100, b.depositSen / 100, t.due / 100];
-  const range = encodeURIComponent(`'${sheetTab()}'!A:P`);
+/** Fills in the invoice's numbered row on the Sales tab. Safe to repeat: a row that already holds this booking isn't written again. */
+export async function writeSalesRow(b: Booking, inv: Invoice) {
+  const { cells, totalCell } = fillSalesRow(await readSalesTab(), b, inv);
   // RAW keeps client-typed text as text, so nothing can run as a formula.
-  await must(await call(`https://sheets.googleapis.com/v4/spreadsheets/${process.env.GOOGLE_SHEET_ID}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
-    "POST", { values: [row] }), "Google Sheets");
+  if (cells.length) await must(await call(`${valuesUrl()}:batchUpdate`, "POST",
+    { valueInputOption: "RAW", data: cells.map((c) => ({ range: salesRange(c.cell), values: [[c.value]] })) }), "Google Sheets");
+  // The sheet looks up the package price itself, so make sure it reached the same total as the invoice.
+  const res = await call(`${valuesUrl()}/${encodeURIComponent(salesRange(totalCell))}?valueRenderOption=UNFORMATTED_VALUE`, "GET");
+  await must(res, "Google Sheets");
+  const shown = (await res.json()).values?.[0]?.[0], total = totals(b).subtotal;
+  if (typeof shown !== "number" || Math.round(shown * 100) !== total)
+    throw new Error(`The Sales tab shows ${typeof shown === "number" ? money(Math.round(shown * 100)) : shown || "nothing"} as the grand total in ${totalCell}, but the invoice is ${money(total)}. Check the row and the Packages Pricelist tab.`);
 }

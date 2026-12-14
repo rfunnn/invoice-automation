@@ -7,7 +7,7 @@ const url = new URL(ADMIN); url.pathname = "/istiadat_import_test";
 process.env.DATABASE_URL = url.href;
 
 const { importSales } = await import("@/lib/import");
-const { parseCsv, readSales } = await import("@/lib/sheet");
+const { fillSalesRow, parseCsv, readSales } = await import("@/lib/sheet");
 const { listCustomers } = await import("@/lib/customers");
 const { outstanding, totalRevenue, yearSales } = await import("@/lib/sales");
 const { db } = await import("@/lib/db");
@@ -51,6 +51,24 @@ describe("reading the sheet", () => {
       const r = read(o); expect(r.good).toEqual([]); expect(r.bad[0].problem).toContain(why);
     }
     expect(readSales(parseCsv("a,b\n1,2"), PACKS, { today: "2026-12-14", extraHourSen: 20000 })).toBeNull();
+  });
+});
+
+describe("writing an invoice to the sheet", () => {
+  const b = { name: "=TEST()", phone: "0120000001", venue: "DEWAN", state: "Negeri Sembilan", eventDate: "2099-05-01", startMin: 690, endMin: 930, priceSen: 69900,
+    addons: [{ key: "hours", label: "Extra 1 hour", sen: 20000 }], discountSen: 0, transportSen: 5800, depositSen: 15000 } as unknown as Parameters<typeof fillSalesRow>[1];
+  const inv = { number: 2, issuedOn: "2026-04-05", snapshot: { packageName: "Impian" } } as Parameters<typeof fillSalesRow>[2];
+  const blank = ["2", "", "INV-00002", "", "", "", "", "", "", "", "#REF!", "#REF!", "", "", "#REF!", "", "", "#REF!"];
+  it("fills the numbered row and leaves the formulas alone", () => {
+    const { cells, totalCell } = fillSalesRow([...sheet(row()), blank], b, inv), v = Object.fromEntries(cells.map((c) => [c.cell, c.value]));
+    expect(totalCell).toBe("O3");
+    expect(v).toEqual({ B3: 46117, D3: 72806, E3: "11.30AM TILL 3.30PM", F3: "=TEST()", G3: "0120000001", H3: "DEWAN", I3: "N.SEMBILAN", J3: "IMPIAN", M3: 200, N3: 58, P3: "DEPOSIT", Q3: -150 });
+  });
+  it("doesn't write a row twice or over another booking", () => {
+    const used = (o: R) => sheet(row({ no: 2, ...o }));
+    expect(fillSalesRow(used({}), b, inv).cells).toEqual([]);
+    expect(() => fillSalesRow(used({ phone: "0129999999" }), b, inv)).toThrow("already used");
+    expect(() => fillSalesRow(sheet(row()), b, inv)).toThrow("no row numbered INV-00002");
   });
 });
 

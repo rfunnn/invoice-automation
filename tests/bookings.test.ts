@@ -171,12 +171,15 @@ describe("Google", () => {
     const dir = await fs.mkdtemp(os.tmpdir() + "/ist-"), f = dir + "/sa.json";
     await fs.writeFile(f, JSON.stringify({ client_email: "a@b.c", private_key: privateKey }));
     Object.assign(process.env, { GOOGLE_SERVICE_ACCOUNT_FILE: f, GOOGLE_CALENDAR_ID: "cal", GOOGLE_SHEET_ID: "sheet" });
-    const seen: string[] = []; let calendarDown = true;
+    const seen: string[] = [], written: { range: string; values: unknown[][] }[] = []; let calendarDown = true;
+    const tab = ["NO,INVOICE DATE,INVOICE NO. ,EVENT DATE,TIME,CUSTOMER NAME,PHONE NO.,VENUE,STATE,PACKAGE,,AMOUNT,DISCOUNT,TRANSPORT,GRAND TOTAL,PAYMENT,DEPOSIT".split(","),
+      ...Array.from({ length: 200 }, (_, i) => [String(i + 1), "", `INV-${String(i + 1).padStart(5, "0")}`])];
     vi.stubGlobal("fetch", async (u: string, o: RequestInit) => {
       seen.push(`${o.method} ${new URL(u).pathname}`);
       if (u.includes("token")) return Response.json({ access_token: "t" });
       if (u.includes("/calendar/")) return calendarDown ? new Response("down", { status: 500 }) : new Response("{}", { status: o.method === "POST" ? 409 : 200 });
-      return Response.json({});
+      if (u.endsWith(":batchUpdate")) { written.push(...JSON.parse(o.body as string).data); return Response.json({}); }
+      return Response.json({ values: u.includes("UNFORMATTED") ? [[699]] : tab });
     });
     try {
       const b = await make(); await B.confirmDeposit(b.id, null);
@@ -185,7 +188,8 @@ describe("Google", () => {
       calendarDown = false; await B.syncGoogle(b.id); now = await get(b.id);
       expect(now.syncError).toBeNull(); expect(now.calendarSyncedAt).not.toBeNull();
       expect(seen.at(-1)).toMatch(/^PUT .*\/events\/[0-9a-f]{32}$/);
-      expect(seen.filter((s) => s.includes("append"))).toHaveLength(1);
+      expect(seen.filter((s) => s.includes("batchUpdate"))).toHaveLength(1);
+      expect(written.find((w) => /!F\d+$/.test(w.range))?.values).toEqual([[b.name]]);
     } finally {
       vi.unstubAllGlobals(); await fs.rm(dir, { recursive: true });
       for (const k of ["GOOGLE_SERVICE_ACCOUNT_FILE", "GOOGLE_CALENDAR_ID", "GOOGLE_SHEET_ID"]) delete process.env[k];

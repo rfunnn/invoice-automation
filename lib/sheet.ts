@@ -1,5 +1,6 @@
 // Reads the rows of the owner's hand-kept Sales tab. No database or network access, so everything here is easy to test.
-import { STATES, date, isDate, parseMoney, time, waNumber, type Addon } from "./domain";
+import type { Booking, Invoice } from "./db/schema";
+import { STATES, date, invoiceNo, isDate, parseMoney, time, totals, waNumber, type Addon } from "./domain";
 
 export type SheetRow = {
   no: number; name: string; phone: string; venue: string; state: string; issuedOn: string; eventDate: string; startMin: number; endMin: number;
@@ -51,13 +52,52 @@ function hours(v: string) {
   return { start: at(m[1], m[2], m[3]), end: at(m[4], m[5], m[6]) };
 }
 
-/** Turns the sheet into bookings. A row that can't be trusted is returned in `bad` with the reason, never guessed at. */
-export function readSales(cells: string[][], packs: Pack[], o: { today: string; extraHourSen: number }) {
+/** Finds the heading row and where each column is. */
+function columns(cells: string[][]) {
   const head = cells.findIndex((r) => r.some((c) => c.trim().toUpperCase() === COLUMNS.no));
   if (head < 0) return null;
   const titles = cells[head].map((c) => c.trim().toUpperCase());
   const at = Object.fromEntries(Object.entries(COLUMNS).map(([k, t]) => [k, titles.indexOf(t)])) as Record<keyof typeof COLUMNS, number>;
-  if (Object.values(at).some((i) => i < 0)) return null;
+  return Object.values(at).some((i) => i < 0) ? null : { head, titles, at };
+}
+
+/** The names in the sheet's STATE dropdown. Other states are written in full. */
+const DROPDOWN: Record<string, string> = { "Negeri Sembilan": "N.SEMBILAN", "Kuala Lumpur": "KL", "Pulau Pinang": "PENANG" };
+/** Sheets stores a date as the number of days since 30/12/1899, and the column's own format displays it. */
+const serial = (iso: string) => Date.parse(iso) / 86_400_000 + 25_569;
+const clock = (min: number) => time(min).replace(":", ".").toUpperCase();
+
+/**
+ * The cells to type into the row already numbered for this invoice. The number, package details, amount, total and balance
+ * are formulas in the sheet, so they are never written. Returns no cells when the row already holds this booking.
+ */
+export function fillSalesRow(cells: string[][], b: Booking, inv: Pick<Invoice, "number" | "issuedOn" | "snapshot">) {
+  const found = columns(cells), no = invoiceNo(inv.number);
+  if (!found) throw new Error("The Sales tab's headings have changed, so the invoice wasn't added.");
+  const { head, at } = found, i = cells.findIndex((r, n) => n > head && (r[at.no] ?? "").trim().toUpperCase() === no);
+  if (i < 0) throw new Error(`The Sales tab has no row numbered ${no}. Extend the numbering, then try again.`);
+  const get = (k: keyof typeof COLUMNS) => (cells[i][at[k]] ?? "").trim();
+  const cell = (k: keyof typeof COLUMNS) => `${String.fromCharCode(65 + at[k])}${i + 1}`;
+  const totalCell = cell("total");
+  if ((["name", "phone", "eventDate", "venue", "pack"] as const).some((k) => get(k))) {
+    const same = day(get("eventDate")) === b.eventDate && waNumber(get("phone")) === waNumber(b.phone);
+    if (!same) throw new Error(`${no} is already used in the Sales tab for ${get("name") || "another booking"}, so nothing was changed there.`);
+    return { cells: [], totalCell };
+  }
+  const t = totals(b), values: Partial<Record<keyof typeof COLUMNS, string | number>> = {
+    issuedOn: serial(inv.issuedOn), eventDate: serial(b.eventDate), time: `${clock(b.startMin)} TILL ${clock(b.endMin!)}`,
+    name: b.name, phone: b.phone, venue: b.venue, state: DROPDOWN[b.state] ?? b.state.toUpperCase(), pack: inv.snapshot.packageName.toUpperCase(),
+    // As in the hand-kept rows, add-ons go in this column as a positive amount.
+    discount: (t.subtotal - b.priceSen - b.transportSen) / 100, transport: b.transportSen / 100, payment: "DEPOSIT", deposit: -b.depositSen / 100,
+  };
+  return { cells: Object.entries(values).map(([k, value]) => ({ cell: cell(k as keyof typeof COLUMNS), value })), totalCell };
+}
+
+/** Turns the sheet into bookings. A row that can't be trusted is returned in `bad` with the reason, never guessed at. */
+export function readSales(cells: string[][], packs: Pack[], o: { today: string; extraHourSen: number }) {
+  const found = columns(cells);
+  if (!found) return null;
+  const { head, titles, at } = found;
   const extra = titles.flatMap((t, i) => (t === "ATTACHMENT" ? [i] : []));
 
   const good: SheetRow[] = [], bad: BadRow[] = [], seen = new Set<number>();
