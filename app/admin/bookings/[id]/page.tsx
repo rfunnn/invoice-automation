@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/ActionForm";
 import { BookingForm } from "@/components/BookingForm";
-import { PaidPill } from "@/components/BookingRows";
+import { PaidPill, SetPill } from "@/components/BookingRows";
 import { CopyButton } from "@/components/CopyButton";
 import { PriceTable } from "@/components/PriceTable";
 import { QuoteForm } from "@/components/QuoteForm";
@@ -10,7 +10,7 @@ import { requireAdmin } from "@/lib/auth";
 import { releaseExpired } from "@/lib/bookings";
 import { db } from "@/lib/db";
 import { bookings, boothSets, invoices, packages, payments } from "@/lib/db/schema";
-import { BACKDROPS, DEPOSIT_SEN, HOLDING, date, invoiceNo, money, time, today, totals, travelWarning, waLink, weekday } from "@/lib/domain";
+import { BACKDROPS, DEPOSIT_SEN, HOLDING, date, invoiceNo, money, planMove, time, today, totals, travelWarning, waLink, weekday } from "@/lib/domain";
 import { calendarLink, calendarOn } from "@/lib/google";
 import { holdText, messages } from "@/lib/messages";
 import { getSettings } from "@/lib/settings";
@@ -47,8 +47,12 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
     mapsUrl={`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: "Cheng, Melaka", destination: `${b.venue}, ${b.state}`, travelmode: "driving" })}`}
     rates={{ perKm: s.ratePerKmSen, hour: s.extraHourSen, backdrop: s.backdropSen, deposit: approving ? DEPOSIT_SEN : b.depositSen }} b={forQuote} />;
 
+  const setName = (x: number | null) => sets.find((k) => k.id === x)?.name;
+  const moves = b.setId && b.endMin && b.status !== "completed" ? sets.filter((x) => x.active && x.id !== b.setId).map((x) => ({ ...x,
+    swap: planMove({ setId: b.setId!, startMin: b.startMin, endMin: b.endMin! }, x.id, others.map((o) => ({ ...o, setId: o.setId!, endMin: o.endMin! })), s) })) : [];
+
   return <>
-    <div className="head"><div><h1>{b.name}</h1><p>{weekday(b.eventDate)}, {date(b.eventDate)}, {time(b.startMin)}{b.endMin ? ` to ${time(b.endMin)}` : ""}{b.setId ? `, ${sets.find((x) => x.id === b.setId)?.name}` : ""}</p></div><PaidPill b={b} full={paid || due <= 0} /></div>
+    <div className="head"><div><h1>{b.name}</h1><p>{weekday(b.eventDate)}, {date(b.eventDate)}, {time(b.startMin)}{b.endMin ? ` to ${time(b.endMin)}` : ""}</p></div><div className="actions">{b.setId && <SetPill id={b.setId} name={setName(b.setId)} />}<PaidPill b={b} full={paid || due <= 0} /></div></div>
     {warnings.map((w) => <p key={w} className="msg warn">{w}</p>)}
     {b.syncError && <div className="msg bad stack"><p>{b.syncError}</p>{b.status === "confirmed" && <ActionForm action={act.retryGoogle} submit="Try Google again" kind="secondary">{hid}</ActionForm>}</div>}
     <div className="cols">
@@ -85,6 +89,13 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
           initial={{ name: b.name, phone: b.phone, category: b.category, venue: b.venue, state: b.state, eventDate: b.eventDate, startMin: b.startMin, setting: b.setting, notes: b.notes }} /></details>}
       </div>
       <div className="stack">
+        {moves.length > 0 && <section className="card stack"><h2>Photobooth set</h2>
+          <p>{setName(b.setId)} is doing this job.</p>
+          {moves.map((x) => x.swap ? <ActionForm key={`${b.setId}-${x.id}`} action={act.moveToSet} kind="secondary" submit={x.swap.length ? `Swap with ${x.name}` : `Give to ${x.name}`}
+              confirm={x.swap.length ? `${x.name} is busy then. Swap sets with ${x.swap.map((o) => `${o.name} (${time(o.startMin)} to ${time(o.endMin)})`).join(" and ")}?` : undefined}>
+              {hid}<input type="hidden" name="to" value={x.id} /><input type="hidden" name="swap" value={x.swap.map((o) => o.id).join()} />
+              {x.swap.length > 0 && <p className="hint">{x.name} is doing {x.swap.map((o) => `${o.name}, ${time(o.startMin)} to ${time(o.endMin)}`).join(" and ")}.</p>}</ActionForm>
+            : <p key={x.id} className="hint">{x.name} has other jobs too close to this time.</p>)}</section>}
         <section className="card"><h2>Details</h2><dl className="facts">
           <dt>Phone</dt><dd><a href={waLink("", b.phone) ?? "#"} target="_blank" rel="noreferrer">{b.phone}</a></dd><dt>Venue</dt><dd>{b.venue}</dd><dt>State</dt><dd>{b.state}</dd>
           <dt>Event</dt><dd>{[b.category, b.setting.toLowerCase()].filter(Boolean).join(", ") || "Not recorded"}</dd>{approving && p && <><dt>Wants</dt><dd>{p.name}{b.extraHours > 0 && `, ${b.extraHours} extra hour${b.extraHours > 1 ? "s" : ""}`}</dd></>}{b.notes && <><dt>Notes</dt><dd>{b.notes}</dd></>}</dl></section>

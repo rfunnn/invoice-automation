@@ -5,6 +5,8 @@ export const STATUS: Record<Booking["status"], [string, string]> = {
   enquiry: ["New enquiry", "warn"], approved: ["Waiting for deposit", ""], receipt_uploaded: ["Check receipt", "warn"], confirmed: ["Confirmed", "good"],
   completed: ["Completed", ""], expired: ["Hold ended", "bad"], cancelled: ["Cancelled", "bad"],
 };
+/** The photobooth set doing the job. Each set keeps its own colour. */
+export function SetPill({ id, name }: { id: number; name?: string }) { return <span className={`pill set-${id % 2 ? "a" : "b"}`}>{name}</span>; }
 export function Pill({ status }: { status: Booking["status"] }) { return <span className={`pill ${STATUS[status][1]}`}>{STATUS[status][0]}</span>; }
 /** Sold bookings show only how much has been paid. Anything else shows where it has got to. */
 export function PaidPill({ b, full }: { b: Booking; full: boolean }) {
@@ -19,7 +21,8 @@ export function BookingRows({ rows, paid, sets, empty, showStatus = true, invoic
     <li key={b.id}><Link href={`/admin/bookings/${b.id}`}>
       <span className="num"><strong>{date(b.eventDate)}</strong><br /><small>{weekday(b.eventDate)}</small></span>
       {invoices && <span className="inv num">{invoices.has(b.id) ? invoiceNo(invoices.get(b.id)!) : <small>No invoice</small>}</span>}
-      <span className="who"><strong>{b.name}</strong>, {b.venue}<small>{time(b.startMin)}{b.endMin ? ` to ${time(b.endMin)}` : ""}{b.setId ? `, ${sets.get(b.setId)}` : ""}, {b.state}</small></span>
+      <span className="set">{b.setId && <SetPill id={b.setId} name={sets.get(b.setId)} />}</span>
+      <span className="who"><strong>{b.name}</strong>, {b.venue}<small>{time(b.startMin)}{b.endMin ? ` to ${time(b.endMin)}` : ""}, {b.state}</small></span>
       <span className="flags">
         {showStatus && <PaidPill b={b} full={paid.has(b.id)} />}
         {b.status === "confirmed" && !paid.has(b.id) && totals(b).due > 0 && <span className="pill">{money(totals(b).due)} due</span>}

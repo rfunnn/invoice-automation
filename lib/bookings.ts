@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { db, type Tx } from "./db";
 import { appSettings, bookings, boothSets, invoices, packages, payments, type Booking } from "./db/schema";
-import { DEPOSIT_SEN, HOLDING, LAST_END, SHIFTS, addDays, addMonths, date, dayStatus, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type DayStatus, type Job } from "./domain";
+import { DEPOSIT_SEN, HOLDING, LAST_END, SHIFTS, addDays, addMonths, date, dayStatus, freeSets, invoiceNo, isSetFree, openSlots, planFor, planMove, time, today, totals, type Addon, type DayStatus, type Job } from "./domain";
 import { UserError } from "./errors";
 import { calendarOn, deleteEvent, sheetOn, upsertEvent, writeSalesRow } from "./google";
 import { buildSnapshot } from "./invoice";
@@ -186,6 +186,28 @@ export async function updateDetails(id: string, d: Omit<Details, "packageId">) {
   if (result.status === "confirmed") await syncGoogle(id);
 }
 
+/** Gives a job to the other set. swapWith is the jobs the owner agreed to swap, so nothing else moves if the day has changed since. */
+export async function moveToSet(id: string, to: number, swapWith: string[]) {
+  return db().transaction(async (tx) => {
+    const b = await lockBooking(tx, id);
+    if (!b.setId || !(HOLDING as readonly string[]).includes(b.status)) throw new UserError("Only a job that holds a date has a set.");
+    if (!(await activeSets(tx)).includes(to)) throw new UserError("Choose a set.");
+    if (b.setId === to) return;
+    await lockDay(tx, b.eventDate);
+    const others = await tx.select({ id: bookings.id, setId: bookings.setId, startMin: bookings.startMin, endMin: bookings.endMin }).from(bookings)
+      .where(and(eq(bookings.eventDate, b.eventDate), holding, ne(bookings.id, id)));
+    const swap = planMove(b as Job, to, others as (Job & { id: string })[], await getSettings(tx));
+    if (!swap) throw new UserError("That set has other jobs too close to this time.");
+    if (swap.map((x) => x.id).sort().join() !== [...swapWith].sort().join()) throw new UserError("The jobs on this day have changed. Refresh the page and try again.");
+    // The database refuses two jobs at once on a set, even for a moment, so this one steps aside while the others move.
+    if (swap.length) {
+      await tx.update(bookings).set({ status: "enquiry", setId: null }).where(eq(bookings.id, id));
+      await tx.update(bookings).set({ setId: b.setId }).where(inArray(bookings.id, swap.map((x) => x.id)));
+    }
+    await tx.update(bookings).set({ status: b.status, setId: to }).where(eq(bookings.id, id));
+  });
+}
+
 /** After an edit, the invoice keeps its number and date but shows the new details. */
 async function refreshInvoice(tx: Tx, b: Booking) {
   const [inv] = await tx.select().from(invoices).where(eq(invoices.bookingId, b.id));
@@ -332,9 +354,10 @@ const SOLD = ["confirmed", "completed"] as const;
  * The bookings page. Every sold booking is either on deposit or fully paid. "other" lists the rest: requests, holds and cancellations,
  * and `others` counts how many of those match the same search.
  */
-export async function searchBookings({ term = "", from = "", to = "", show = "" }: { term?: string; from?: string; to?: string; show?: "" | "deposit" | "full" | "other" }) {
+export async function searchBookings({ term = "", from = "", to = "", show = "", set = 0 }: { term?: string; from?: string; to?: string; set?: number; show?: "" | "deposit" | "full" | "other" }) {
   const like = `%${term.replace(/[%_\\]/g, "\\$&")}%`, no = Number(term.match(/^(?:inv-?)?0*(\d{1,6})$/i)?.[1]);
   const match = and(from ? gte(bookings.eventDate, from) : undefined, to ? lte(bookings.eventDate, to) : undefined,
+    set ? eq(bookings.setId, set) : undefined,
     term ? or(ilike(bookings.name, like), ilike(bookings.venue, like), ilike(bookings.phone, like), no ? eq(invoices.number, no) : undefined) : undefined);
   const sold = inArray(bookings.status, [...SOLD]), other = notInArray(bookings.status, [...SOLD]);
   const [rows, [others]] = await Promise.all([

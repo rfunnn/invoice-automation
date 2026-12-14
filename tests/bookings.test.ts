@@ -50,6 +50,27 @@ describe("client calendar", () => {
   });
 });
 
+describe("choosing the set", () => {
+  it("moves a job to a free set, and swaps when both are busy", async () => {
+    const a = await make({}, { setId: 1 });
+    await B.moveToSet(a.id, 2, []); expect((await get(a.id)).setId).toBe(2);
+    const b = await make({ name: "Busy" }, { setId: 1 });
+    await expect(B.moveToSet(a.id, 1, [])).rejects.toThrow("have changed");
+    expect((await get(a.id))).toMatchObject({ setId: 2, status: "approved" });
+    await B.moveToSet(a.id, 1, [b.id]);
+    expect([(await get(a.id)), (await get(b.id))]).toMatchObject([{ setId: 1, status: "approved" }, { setId: 2, status: "approved" }]);
+  });
+  it("won't move a job next to another one, and filters by set", async () => {
+    const day = await make({}, { setId: 1 }), night = await make({ startMin: h(17) }, { setId: 1 }), long = await make({ startMin: h(13) }, { setId: 2, extraHours: 4 });
+    // The long job would have to come back to set 1, where the evening job still is.
+    await expect(B.moveToSet(day.id, 2, [long.id])).rejects.toThrow("too close");
+    for (const b of [day, long]) await B.confirmDeposit(b.id, null);
+    expect((await B.searchBookings({ set: 2 })).rows.map((r) => r.b.id)).toEqual([long.id]);
+    expect((await get(night.id)).setId).toBe(1);
+    await expect(B.moveToSet((await B.createEnquiry(details(), false)).id, 2, [])).rejects.toThrow("holds a date");
+  });
+});
+
 describe("uploads", () => {
   it("accepts a QR image only, whatever the file is called", async () => {
     const { saveQr, saveReceipt, removeUpload } = await import("@/lib/receipts"), os = await import("node:os"), fs = await import("node:fs/promises");

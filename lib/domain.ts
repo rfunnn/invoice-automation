@@ -87,6 +87,21 @@ export function freeSets(sets: number[], jobs: Job[], start: number, end: number
   return sets.filter((id) => isSetFree(id, jobs, start, end, r)).sort((a, b) => load(a) - load(b));
 }
 
+/**
+ * What it takes to give a job to another set: the jobs there that clash have to come back the other way.
+ * An empty list means it can simply move. Null means it doesn't work even with a swap.
+ */
+export function planMove<J extends Job>(job: Job, to: number, others: J[], r: Rules): J[] | null {
+  const swap = others.filter((o) => o.setId === to && !isSetFree(to, [o], job.startMin, job.endMin, { ...r, maxJobs: 99 }));
+  const after: Job[] = others.filter((o) => !swap.includes(o));
+  if (!isSetFree(to, after, job.startMin, job.endMin, r)) return null;
+  for (const o of swap) {
+    if (!isSetFree(job.setId, after, o.startMin, o.endMin, r)) return null;
+    after.push({ ...o, setId: job.setId });
+  }
+  return swap;
+}
+
 export const MAX_HOURS = 12, FIRST_START = 8 * 60, LAST_END = 23 * 60; // T&C: service ends at 11pm.
 
 type Window = { start: number; end: number };

@@ -56,6 +56,9 @@ export async function depositReceived(fd: FormData) {
     await B.confirmDeposit(id, p.existingNo, p.issuedOn);
   });
 }
+export async function moveToSet(fd: FormData) {
+  return onBooking(fd, async (id) => { await B.moveToSet(id, Number(fd.get("to")), str(fd, "swap", 400).split(",").filter(Boolean)); });
+}
 export async function receiptNotOk(fd: FormData) { return onBooking(fd, B.rejectReceipt); }
 export async function balancePaid(fd: FormData) { return onBooking(fd, B.markBalancePaid); }
 export async function balanceUndo(fd: FormData) { return onBooking(fd, B.undoBalancePaid); }
