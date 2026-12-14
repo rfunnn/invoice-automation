@@ -1,0 +1,8 @@
+# Local PostgreSQL for development and tests only.
+name: istiadat-dev
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: istiadat, POSTGRES_PASSWORD: istiadat, POSTGRES_DB: istiadat }
+    ports: ["127.0.0.1:5440:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U istiadat"], interval: 2s, retries: 30 }

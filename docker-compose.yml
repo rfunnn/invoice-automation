@@ -1,0 +1,48 @@
+name: istiadat
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://istiadat:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/istiadat
+    depends_on: { db: { condition: service_healthy } }
+    # Only reachable from this server. Your web server (nginx or Caddy) handles HTTPS.
+    ports: ["127.0.0.1:${APP_PORT:-3000}:3000"]
+    volumes:
+      - receipts:/app/data
+      - ./secrets:/app/secrets:ro
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"], interval: 10s, timeout: 5s, start_period: 20s }
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: istiadat, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: istiadat }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U istiadat"], interval: 5s, retries: 20 }
+
+  # Saves the database and receipts to ./backups every day. Files are named by day of the month,
+  # so each one is replaced a month later and the folder never holds more than 31 days.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { PGPASSWORD: "${POSTGRES_PASSWORD}" }
+    depends_on: { db: { condition: service_healthy } }
+    volumes: ["./backups:/backups", "receipts:/receipts:ro"]
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        umask 077
+        while true; do
+          d=$$(date +%d)
+          if pg_dump -h db -U istiadat -Fc istiadat > /backups/unfinished.dump \
+            && mv /backups/unfinished.dump /backups/db-day$$d.dump \
+            && tar czf /backups/receipts-day$$d.tgz -C /receipts .
+          then echo "Backup saved for day $$d"
+          else echo "BACKUP FAILED for day $$d"
+          fi
+          sleep 86400
+        done
+
+volumes: { db: {}, receipts: {} }

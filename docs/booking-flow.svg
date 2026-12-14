@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1276" role="img" aria-labelledby="flow-t" font-family="Segoe UI, system-ui, sans-serif">
+<title id="flow-t">Booking flow between client, app and you, from enquiry form to invoice</title>
+<defs><marker id="flow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52607a"/></marker></defs>
+<rect width="960" height="1276" fill="#fff"/>
+<text x="24" y="54" font-size="32" font-weight="700" fill="#14213a">How a booking will flow</text>
+<rect x="24" y="76" width="18" height="18" rx="4" fill="#1f5fd6"/><text x="52" y="91" font-size="17" fill="#52607a">Needs your decision. The app prepares everything else.</text>
+<rect x="24" y="116" width="296" height="1136" rx="10" fill="#f3f6fb"/><text x="172.0" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">Client</text>
+<rect x="332" y="116" width="296" height="1136" rx="10" fill="#f3f6fb"/><text x="480.0" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">App</text>
+<rect x="640" y="116" width="296" height="1136" rx="10" fill="#f3f6fb"/><text x="788.0" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">You</text>
+<path d="M172.0 276V358.0H346" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M480.0 408V490.0H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M788.0 540V622.0H306" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M172.0 672V754.0H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M788.0 804V886.0H614" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M480.0 936V1018.0H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M788.0 1068V1150.0H306" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<rect x="40" y="176" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="208" font-size="19" font-weight="700" fill="#14213a">Fills in the booking form</text>
+<text x="56" y="234" font-size="17" fill="#52607a">Opens the link from your</text>
+<text x="56" y="257" font-size="17" fill="#52607a">WhatsApp greeting</text>
+<rect x="348" y="308" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="364" y="340" font-size="19" font-weight="700" fill="#14213a">Checks for a free set</text>
+<text x="364" y="366" font-size="17" fill="#52607a">Suggests the transport charge</text>
+<text x="364" y="389" font-size="17" fill="#52607a">and notifies you</text>
+<rect x="656" y="440" width="264" height="100" rx="8" fill="#1f5fd6" stroke="#1f5fd6" stroke-width="1.5"/><text x="672" y="472" font-size="19" font-weight="700" fill="#fff">Tap Approve</text>
+<text x="672" y="498" font-size="17" fill="#fff">Pick package, check transport,</text>
+<text x="672" y="521" font-size="17" fill="#fff">send the ready message</text>
+<rect x="40" y="572" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="604" font-size="19" font-weight="700" fill="#14213a">Pays RM150 deposit</text>
+<text x="56" y="630" font-size="17" fill="#52607a">Agrees to the T&amp;C and</text>
+<text x="56" y="653" font-size="17" fill="#52607a">uploads the receipt</text>
+<rect x="656" y="704" width="264" height="100" rx="8" fill="#1f5fd6" stroke="#1f5fd6" stroke-width="1.5"/><text x="672" y="736" font-size="19" font-weight="700" fill="#fff">Tap Deposit received</text>
+<text x="672" y="762" font-size="17" fill="#fff">First check the money is in</text>
+<text x="672" y="785" font-size="17" fill="#fff">your bank account</text>
+<rect x="348" y="836" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="364" y="868" font-size="19" font-weight="700" fill="#14213a">Creates everything</text>
+<text x="364" y="894" font-size="17" fill="#52607a">Invoice PDF, calendar event</text>
+<text x="364" y="917" font-size="17" fill="#52607a">and group list text</text>
+<rect x="656" y="968" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="672" y="1000" font-size="19" font-weight="700" fill="#14213a">Send two messages</text>
+<text x="672" y="1026" font-size="17" fill="#52607a">Invoice link to the client,</text>
+<text x="672" y="1049" font-size="17" fill="#52607a">updated list to the group</text>
+<rect x="40" y="1100" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="1132" font-size="19" font-weight="700" fill="#14213a">Gets the invoice</text>
+<text x="56" y="1158" font-size="17" fill="#52607a">Booking is confirmed</text>
+</svg>

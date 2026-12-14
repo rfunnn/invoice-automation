@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Istiadat Photobooth: booking automation plan</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f3f6fb; --paper:#fff; --ink:#14213a; --soft:#52607a; --line:#d5ddea;
+  --blue:#1f5fd6; --tint:#e4edfd; --strip:#14213a; --strip-ink:#f3f6fb; --strip-soft:#b3c0d8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0e1626; --paper:#162136; --ink:#e8eefa; --soft:#a3b1ca; --line:#2b3a56;
+  --blue:#82acff; --tint:#1d3157; --strip:#070c16; --strip-ink:#e8eefa; --strip-soft:#a3b1ca;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:56px 24px 80px}
+h1,h2,h3{line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(2rem,5vw,3.1rem);letter-spacing:-.02em;max-width:18ch}
+h2{font-size:1.6rem;letter-spacing:-.01em;margin:64px 0 8px}
+h3{font-size:1.08rem}
+p{margin:0 0 14px;max-width:68ch}
+a{color:var(--blue)}
+code{font-family:Consolas,ui-monospace,monospace;font-size:.9em;background:var(--tint);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.by{color:var(--soft);margin-bottom:12px}
+.lead{font-size:1.15rem;margin-top:20px}
+.note{color:var(--soft)}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid var(--line);margin-top:32px}
+.totals div{padding:18px 20px;border-left:1px solid var(--line)}
+.totals div:first-child{border-left:0;padding-left:0}
+.totals b{display:block;font-size:1.5rem;line-height:1.25}
+.totals span{color:var(--soft);font-size:.95rem}
+table{width:100%;border-collapse:collapse;margin-top:18px;background:var(--paper);border:1px solid var(--line)}
+th,td{text-align:left;vertical-align:top;padding:14px 16px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+thead th{font-size:.9rem;color:var(--soft);font-weight:600}
+td:first-child{font-weight:600}
+.pick td{background:var(--tint)}
+.old{color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px 48px;align-items:start;margin-top:16px}
+ul,ol{margin:8px 0 0;padding-left:22px}
+li{margin-bottom:10px}
+pre{margin:0;background:var(--paper);border:1px solid var(--line);border-radius:4px 16px 16px;padding:16px 18px;font:inherit;white-space:pre-wrap}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 24px;margin:16px 0 0}
+dt{font-weight:600}dd{margin:0}
+table+.two{margin-top:32px}
+table+ul{margin-top:20px}
+.two h3{margin-bottom:8px}
+@media (min-width:761px){.old{width:25%}tr:has(.old) td:first-child{white-space:nowrap}}
+.flow{overflow-x:auto;margin-top:18px;border:1px solid var(--line);background:#fff}
+.flow svg{display:block;width:100%;min-width:660px;max-width:760px;margin:0 auto}
+/* Build order, drawn as a photobooth strip */
+.strip{list-style:none;background:var(--strip);color:var(--strip-ink);padding:18px;margin:20px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.strip li{margin:0;padding:18px 16px;border:1px solid var(--strip-soft)}
+.strip .time{display:block;color:var(--strip-soft);font-size:.92rem;margin:4px 0 12px}
+.strip p{margin:0;font-size:.98rem;line-height:1.5}
+footer{margin-top:64px;border-top:1px solid var(--line);padding-top:18px;color:var(--soft);font-size:.93rem}
+@media (max-width:760px){
+  main{padding-top:36px}
+  .two,.totals,.strip{grid-template-columns:1fr}
+  .totals div,.totals div:first-child{border-left:0;padding:12px 0}
+  thead{display:none}
+  tr{display:block;padding:14px 16px;border-bottom:1px solid var(--line)}
+  tr:last-child{border-bottom:0}
+  td{display:block;border:0;padding:3px 0}
+  td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var(--ink)}
+  .pick{background:var(--tint)}
+  dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:12px}
+}
+@media print{body{background:#fff}main{padding:0}tr,.strip li,pre{break-inside:avoid}.strip{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="by">Istiadat Photobooth · 14 December 2026</p>
+  <h1>Booking automation plan</h1>
+  <p class="lead">Build a small booking app on the existing VPS first, without the WhatsApp API. Most of the manual work is retyping the same details into the sheet, the invoice, the calendar and the group, and that needs no API. The API can be added later to remove the remaining taps.</p>
+  <div class="totals">
+    <div><b>About RM0 a month</b><span>to run, on the domain and VPS you already have</span></div>
+    <div><b>2 decisions, 3 sends</b><span>left for you on each booking</span></div>
+    <div><b>About 1 week</b><span>part-time, to the first useful version</span></div>
+  </div>
+</header>
+
+<section>
+  <h2>How a booking will flow</h2>
+  <div class="flow" tabindex="0" role="region" aria-label="Booking flow diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 60 960 1216" role="img" aria-labelledby="flow-t" font-family="Segoe UI, system-ui, sans-serif">
+<title id="flow-t">Booking flow between client, app and you, from enquiry form to invoice</title>
+<defs><marker id="flow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52607a"/></marker></defs>
+<rect width="960" height="1276" fill="#fff"/>
+<rect x="24" y="76" width="18" height="18" rx="4" fill="#1f5fd6"/><text x="52" y="91" font-size="17" fill="#52607a">Needs your decision. The app prepares everything else.</text>
+<rect x="24" y="116" width="296" height="1136" rx="10" fill="#f3f6fb"/><text x="172.0" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">Client</text>
+<rect x="332" y="116" width="296" height="1136" rx="10" fill="#f3f6fb"/><text x="480.0" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">App</text>
+<rect x="640" y="116" width="296" height="1136" rx="10" fill="#f3f6fb"/><text x="788.0" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">You</text>
+<path d="M172.0 276V358.0H346" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M480.0 408V490.0H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M788.0 540V622.0H306" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M172.0 672V754.0H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M788.0 804V886.0H614" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M480.0 936V1018.0H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M788.0 1068V1150.0H306" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<rect x="40" y="176" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="208" font-size="19" font-weight="700" fill="#14213a">Fills in the booking form</text>
+<text x="56" y="234" font-size="17" fill="#52607a">Opens the link from your</text>
+<text x="56" y="257" font-size="17" fill="#52607a">WhatsApp greeting</text>
+<rect x="348" y="308" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="364" y="340" font-size="19" font-weight="700" fill="#14213a">Checks for a free set</text>
+<text x="364" y="366" font-size="17" fill="#52607a">Suggests the transport charge</text>
+<text x="364" y="389" font-size="17" fill="#52607a">and notifies you</text>
+<rect x="656" y="440" width="264" height="100" rx="8" fill="#1f5fd6" stroke="#1f5fd6" stroke-width="1.5"/><text x="672" y="472" font-size="19" font-weight="700" fill="#fff">Tap Approve</text>
+<text x="672" y="498" font-size="17" fill="#fff">Pick package, check transport,</text>
+<text x="672" y="521" font-size="17" fill="#fff">send the ready message</text>
+<rect x="40" y="572" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="604" font-size="19" font-weight="700" fill="#14213a">Pays RM150 deposit</text>
+<text x="56" y="630" font-size="17" fill="#52607a">Agrees to the T&amp;C and</text>
+<text x="56" y="653" font-size="17" fill="#52607a">uploads the receipt</text>
+<rect x="656" y="704" width="264" height="100" rx="8" fill="#1f5fd6" stroke="#1f5fd6" stroke-width="1.5"/><text x="672" y="736" font-size="19" font-weight="700" fill="#fff">Tap Deposit received</text>
+<text x="672" y="762" font-size="17" fill="#fff">First check the money is in</text>
+<text x="672" y="785" font-size="17" fill="#fff">your bank account</text>
+<rect x="348" y="836" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="364" y="868" font-size="19" font-weight="700" fill="#14213a">Creates everything</text>
+<text x="364" y="894" font-size="17" fill="#52607a">Invoice PDF, calendar event</text>
+<text x="364" y="917" font-size="17" fill="#52607a">and group list text</text>
+<rect x="656" y="968" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="672" y="1000" font-size="19" font-weight="700" fill="#14213a">Send two messages</text>
+<text x="672" y="1026" font-size="17" fill="#52607a">Invoice link to the client,</text>
+<text x="672" y="1049" font-size="17" fill="#52607a">updated list to the group</text>
+<rect x="40" y="1100" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="1132" font-size="19" font-weight="700" fill="#14213a">Gets the invoice</text>
+<text x="56" y="1158" font-size="17" fill="#52607a">Booking is confirmed</text>
+</svg>
+  </div>
+  <table>
+    <thead><tr><th>Step</th><th>Now</th><th>After</th></tr></thead>
+    <tbody>
+      <tr><td>1. Enquiry</td><td class="old" data-l="Now">Client types details in chat</td><td data-l="After">The WhatsApp greeting sends <code>book.yourdomain.com</code>. The client fills in a form, the app checks for a free set in that slot and you get a notification.</td></tr>
+      <tr><td>2. Confirm</td><td class="old" data-l="Now">You send T&amp;C and bank details</td><td data-l="After">You pick a package, check the transport charge and tap <strong>Approve</strong>. WhatsApp opens with a message ready, linking to a page with the T&amp;C, bank details and RM150 deposit.</td></tr>
+      <tr><td>3. Receipt</td><td class="old" data-l="Now">Client sends it in chat</td><td data-l="After">The client ticks "I agree" and uploads the receipt on that page.</td></tr>
+      <tr><td>4. Invoice</td><td class="old" data-l="Now">Fill in the sheet, find the ID, export the PDF</td><td data-l="After">You check the money arrived and tap <strong>Deposit received</strong>. The app creates the invoice number and PDF, and a ready message with the PDF link.</td></tr>
+      <tr><td>5. Calendar</td><td class="old" data-l="Now">Added by hand</td><td data-l="After">The same tap creates the event.</td></tr>
+      <tr><td>6. Group list</td><td class="old" data-l="Now">Typed by hand</td><td data-l="After">The app writes the list in your format. You tap <strong>Share</strong> and choose the group.</td></tr>
+    </tbody>
+  </table>
+  <div class="two">
+    <div>
+      <h3>Keep the payment check manual</h3>
+      <p>Receipt screenshots are easy to fake. Look for the deposit in the bank account before tapping <strong>Deposit received</strong>.</p>
+    </div>
+    <div>
+      <h3>Group text the app will write</h3>
+      <pre>🔵12/12/2026 - Aisyah, Melaka
+-7pm-11pm
+-guestbook ordered</pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Availability and transport rules</h2>
+  <div class="two">
+    <div>
+      <h3>Availability</h3>
+      <ul>
+        <li>2 photobooth sets, each doing up to 2 jobs a day.</li>
+        <li>A set is free if the times don't clash and there are at least 2 hours between jobs. For example, 6pm to 10pm is open after a 12pm to 3pm job.</li>
+        <li>The form only offers start times when at least one set is free.</li>
+        <li>Each booking is assigned to Set A or Set B. If a set's two venues look too far apart for the time between them, the app warns you.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Transport</h3>
+      <ul>
+        <li>Inside Melaka: free.</li>
+        <li>Outside Melaka: you decide the price. The app suggests RM0.70 per km, one way from Cheng, as in the pricelist.</li>
+        <li>Example: Shah Alam is about 154 km, so it suggests RM107.80. You can offer RM86 instead.</li>
+        <li>You check the distance with the Google Maps link. The charge becomes its own line on the invoice.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Packages</h2>
+  <table>
+    <thead><tr><th>Package</th><th>Coverage</th><th>Price</th><th>Latest start</th></tr></thead>
+    <tbody>
+      <tr><td>Seri</td><td data-l="Coverage">2 hours</td><td data-l="Price">RM599</td><td data-l="Latest start">9pm</td></tr>
+      <tr><td>Impian</td><td data-l="Coverage">3 hours</td><td data-l="Price">RM699</td><td data-l="Latest start">8pm</td></tr>
+      <tr><td>Mahligai</td><td data-l="Coverage">4 hours</td><td data-l="Price">RM899</td><td data-l="Latest start">7pm</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li><strong>Every package includes:</strong> unlimited 2R prints (2” x 6”), tension fabric backdrop, 20+ funky props, softcopy by QR, a 4R print with frame for the couple, a guestbook and 1 customised photo template. Transport is extra.</li>
+    <li><strong>End time fills itself in:</strong> start time plus the package hours. The latest start follows from the 11pm limit in the T&amp;C.</li>
+    <li><strong>Total due:</strong> package − discount + transport − RM150 deposit.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>WhatsApp options</h2>
+  <table>
+    <thead><tr><th>Option</th><th>Cost</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr class="pick"><td>Prefilled <code>wa.me</code> links</td><td data-l="Cost">Free</td><td data-l="Verdict"><strong>Start here.</strong> You press send. PDFs go as links, not attachments.</td></tr>
+      <tr><td>Official Cloud API</td><td data-l="Cost">1,000 free service messages a month per number, then about RM0.056 each</td><td data-l="Verdict"><strong>Add later</strong> for automatic sending.</td></tr>
+      <tr><td>Unofficial tools (Baileys, WAHA, Evolution API)</td><td data-l="Cost">Free</td><td data-l="Verdict"><strong>Avoid on the business number.</strong> They break WhatsApp's terms and you could lose the number.</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li><strong>Likely API cost:</strong> 20 bookings a month at 10 messages each is 200 messages. Even if every one were charged at the utility/service rate, that is about RM11.</li>
+    <li><strong>Confirm the rate:</strong> the ringgit figure comes from Respond.io, so check it against Meta's own rate card.</li>
+    <li><strong>Keeping the same number:</strong> "coexistence" lets the Business app and the API share one number. Check that it can be set up without a paid provider.</li>
+    <li><strong>Groups:</strong> providers say groups don't sync to the API under coexistence, so the group step stays as a tap.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Build order</h2>
+  <p class="note">Estimates are part-time. Run phase 1 alongside the sheet for a few bookings before switching.</p>
+  <ol class="strip">
+    <li><h3>1. Invoice, calendar, group text</h3><span class="time">About 1 week</span><p>Enter a booking once in an admin page and everything else is generated. This saves the most time.</p></li>
+    <li><h3>2. Client form and deposit page</h3><span class="time">About 1 week</span><p>Clients enter their own details. Adds availability checks and receipt upload.</p></li>
+    <li><h3>3. Reminders</h3><span class="time">2–3 days</span><p>Event reminders, balance due, and a group list refreshed daily.</p></li>
+    <li><h3>4. Cloud API</h3><span class="time">Optional, about 1 week</span><p>Automatic sending, if the remaining taps still bother you.</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>Technical design</h2>
+  <dl>
+    <dt>App</dt><dd>Next.js and PostgreSQL in Docker on the VPS, or Laravel if you're faster in it</dd>
+    <dt>PDF</dt><dd>HTML invoice template rendered with Playwright</dd>
+    <dt>Google</dt><dd>Calendar API, plus Sheets API to add a row to the existing sheet as a backup</dd>
+    <dt>Your alerts</dt><dd>Free Telegram bot</dd>
+    <dt>Main tables</dt><dd><code>bookings</code> <code>booth_sets</code> <code>packages</code> <code>payments</code> <code>invoices</code></dd>
+    <dt>Statuses</dt><dd><code>enquiry</code> → <code>approved</code> → <code>receipt_uploaded</code> → <code>confirmed</code> → <code>completed</code>, plus <code>cancelled</code></dd>
+  </dl>
+  <h3 style="margin-top:32px">Build these in from the start</h3>
+  <ul>
+    <li><strong>No duplicates:</strong> tapping <strong>Deposit received</strong> twice must not create two invoices or calendar events.</li>
+    <li><strong>Private files:</strong> use long random links for invoices and receipts, and back up the database daily.</li>
+    <li><strong>Double bookings:</strong> hold an approved slot for, say, 48 hours, then release it if no deposit arrives.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Needed before phase 1</h2>
+  <ol>
+    <li>The invoice sheet as <code>.xlsx</code>. It is private, so the invoice fields here come from a finished sample PDF.</li>
+    <li>Next.js or Laravel?</li>
+    <li>Any paid add-ons, such as extra hours, and their prices.</li>
+    <li>What start and end times count as noon and night, and how long setup and packing up take.</li>
+  </ol>
+</section>
+
+<footer>
+  Sources:
+  <a href="https://developers.facebook.com/docs/whatsapp/pricing">Meta, WhatsApp pricing</a> ·
+  <a href="https://respond.io/blog/whatsapp-api-pricing-malaysia">Respond.io, Malaysia rates</a> ·
+  <a href="https://docs.360dialog.com/docs/hub/embedded-signup/whatsapp-coexistence">360dialog, coexistence</a> ·
+  <a href="https://www.infobip.com/docs/whatsapp/manage-integration/coexistence">Infobip, coexistence</a> ·
+  <a href="https://pasqualepillitteri.it/en/news/12969/integrate-whatsapp-evolution-api-vs-cloud-api">Evolution API vs Cloud API</a>
+</footer>
+</main>
+</body>
+</html>

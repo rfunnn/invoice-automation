@@ -1,0 +1,10 @@
+node_modules
+.next
+.env
+.env.local
+data
+next-env.d.ts
+*.tsbuildinfo
+google-service-account.json
+secrets
+backups

@@ -1,0 +1,99 @@
+# Istiadat Photobooth booking system
+
+Clients book at your domain. You approve, they pay the deposit and upload a receipt, and you confirm. The invoice PDF, calendar event and group list are then made for you.
+
+## Put it on the VPS
+
+You need Docker and a subdomain, for example `book.yourdomain.com`, with an A record pointing to the VPS.
+
+```sh
+cp .env.example .env
+openssl rand -hex 32     # SESSION_SECRET
+openssl rand -hex 24     # POSTGRES_PASSWORD
+nano .env                # fill in APP_URL, ADMIN_PASSWORD and the two values above
+chmod 600 .env
+mkdir -p secrets backups
+docker compose up -d --build
+docker compose logs -f app
+```
+
+The app listens on `127.0.0.1:3000`. If that port is taken, add `APP_PORT=3005` to `.env`. Point your web server at it:
+
+**Caddy** (gets the HTTPS certificate by itself)
+
+```
+book.yourdomain.com {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+**nginx** (then run `certbot --nginx -d book.yourdomain.com`)
+
+```nginx
+server {
+    server_name book.yourdomain.com;
+    client_max_body_size 10m;
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+```
+
+## First-time setup
+
+1. Sign in at `/login`.
+2. In **Settings**, add your bank details and check the next invoice number and the transport rate.
+3. Add every future booking you already have, or the form will offer clients dates that are taken. Use **Add booking**, approve it, then open **The client paid another way** and enter its existing invoice number.
+4. Change the WhatsApp greeting message to send your booking link.
+
+## Telegram alerts (free, optional)
+
+1. In Telegram, message `@BotFather`, send `/newbot` and copy the token to `TELEGRAM_BOT_TOKEN`.
+2. Send any message to your new bot, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id` to `TELEGRAM_CHAT_ID`.
+3. Run `docker compose up -d`.
+
+You get an alert for each enquiry, receipt and released date, and a summary after 8am when something needs attention.
+
+## Google Calendar and Sheets (free, optional)
+
+Without this, each confirmed booking has an **Add to Google Calendar** button instead.
+
+1. At console.cloud.google.com, create a project and enable **Google Calendar API** and **Google Sheets API**.
+2. Create a **service account**, add a JSON key, and save it on the VPS as `secrets/google-service-account.json`. The app runs as user 1000, so run `chown 1000 secrets/google-service-account.json && chmod 600 secrets/google-service-account.json`.
+3. In Google Calendar, share your calendar with the service account's email and allow **Make changes to events**. Copy the calendar ID from its settings.
+4. Share your Google Sheet with the same email as **Editor**. Add a new tab named `Bookings App`. The app adds one row per confirmed booking there and never touches your other tabs. Later edits to a booking don't change its row.
+5. Fill in the `GOOGLE_` lines in `.env` (the sheet ID is the long code in its link), then run `docker compose up -d`.
+
+Columns: invoice no, invoice date, name, phone, venue, state, event date, time, package, price, add-ons, discount, transport, total, deposit, balance.
+
+## Backups
+
+The database and receipts are saved to `backups/` daily, named by day of the month, so you always have about the last 31 days. Copy that folder off the VPS regularly, because a backup on the same server is lost with it.
+
+To restore day 14 (this replaces the current data):
+
+```sh
+docker compose stop app
+docker compose exec -T db pg_restore -U istiadat -d istiadat --clean --if-exists < backups/db-day14.dump
+docker compose run --rm --no-deps -T -u root app tar xzf - -C /app/data < backups/receipts-day14.tgz
+docker compose start app
+```
+
+## Update
+
+Copy the new files over, then run `docker compose up -d --build`. Database changes apply on start.
+
+## Develop on your computer
+
+```sh
+npm install
+npm run db:up      # PostgreSQL in Docker, port 5440
+npm run dev        # http://localhost:3000, settings in .env.local
+npm test
+```
+
+Booking rules are in `lib/domain.ts`, the booking steps in `lib/bookings.ts` and the invoice layout in `lib/invoice-pdf.tsx`.

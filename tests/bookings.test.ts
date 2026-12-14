@@ -1,0 +1,144 @@
+import { Client } from "pg";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const ADMIN = process.env.TEST_PG || "postgres://istiadat:istiadat@127.0.0.1:5440/istiadat";
+const url = new URL(ADMIN); url.pathname = "/istiadat_test";
+process.env.DATABASE_URL = url.href;
+process.env.APP_URL = "https://book.test";
+
+const B = await import("@/lib/bookings");
+const { db } = await import("@/lib/db");
+const S = await import("@/lib/db/schema");
+const { runMigrations, buildDigest } = await import("@/lib/startup");
+const { renderInvoice } = await import("@/lib/invoice-pdf");
+
+const h = (n: number) => n * 60, DAY = "2030-05-04";
+const details = (o = {}) => ({ name: "Aina", phone: "0123456789", category: "Wedding", venue: "Dewan, Klebang", state: "Melaka", eventDate: DAY, startMin: h(12), setting: "Indoor", packageId: null, notes: "", ...o });
+const quote = (o = {}) => ({ packageId: 2, setId: null, extraHours: 0, newBackdrop: false, otherAddon: null, discountSen: 0, discountNote: "", transportSen: 0, distanceKm: null, ...o });
+const make = async (o = {}, q = {}) => { const b = await B.createEnquiry(details(o), false); return B.saveQuote(b.id, quote(q), true); };
+const get = async (id: string) => (await db().select().from(S.bookings).where(eq(S.bookings.id, id)))[0];
+
+beforeAll(async () => {
+  const c = new Client(ADMIN); await c.connect();
+  await c.query("drop database if exists istiadat_test with (force)"); await c.query("create database istiadat_test"); await c.end();
+  await runMigrations();
+});
+beforeEach(async () => {
+  await db().execute("truncate bookings, payments, invoices");
+  await db().update(S.appSettings).set({ nextInvoiceNo: 112, data: {} });
+});
+afterAll(() => db().$client.end());
+
+describe("booking flow", () => {
+  it("goes from enquiry to invoice with the right numbers", async () => {
+    const b = await make({ state: "Selangor" }, { packageId: 3, transportSen: 8600, distanceKm: 154 });
+    expect(b).toMatchObject({ status: "approved", priceSen: 89900, endMin: h(16), depositSen: 15000 });
+    await B.submitReceipt(b.token, { file: "x.jpg", mime: "image/jpeg" });
+    expect((await get(b.id)).tncText).toContain("non-refundable");
+    const inv = await B.confirmDeposit(b.id, null);
+    expect(inv.number).toBe(112);
+    expect(inv.snapshot).toMatchObject({ packageName: "Mahligai", transportSen: 8600, time: "12PM TILL 4PM" });
+    expect((await renderInvoice(inv.number, inv.issuedOn, inv.snapshot)).subarray(0, 5).toString()).toBe("%PDF-");
+  });
+  it("issues one invoice when Deposit received is tapped many times at once", async () => {
+    const b = await make();
+    const all = await Promise.all(Array.from({ length: 6 }, () => B.confirmDeposit(b.id, null)));
+    expect(new Set(all.map((i) => i.number))).toEqual(new Set([112]));
+    expect(await db().select().from(S.payments)).toHaveLength(1);
+  });
+  it("gives different numbers to bookings confirmed together and skips used ones", async () => {
+    const list = [];
+    for (let i = 0; i < 4; i++) list.push(await make({ eventDate: `2030-06-0${i + 1}` }));
+    await B.confirmDeposit(list[0].id, 113);
+    const nos = (await Promise.all(list.slice(1).map((b) => B.confirmDeposit(b.id, null)))).map((i) => i.number).sort();
+    expect(nos).toEqual([112, 114, 115]);
+    const extra = await make({ eventDate: "2030-06-09" });
+    await expect(B.confirmDeposit(extra.id, 113)).rejects.toThrow("already used");
+  });
+  it("keeps the invoice number after an edit", async () => {
+    const b = await make(); const inv = await B.confirmDeposit(b.id, null);
+    await B.updateDetails(b.id, details({ name: "Aina Sofea", startMin: h(18) }));
+    const [now] = await db().select().from(S.invoices);
+    expect(now).toMatchObject({ number: inv.number, snapshot: { client: { name: "Aina Sofea" }, time: "6PM TILL 9PM" } });
+  });
+});
+
+describe("double bookings", () => {
+  it("lets only two of five simultaneous approvals through", async () => {
+    const es = await Promise.all(Array.from({ length: 5 }, () => B.createEnquiry(details(), false)));
+    const r = await Promise.allSettled(es.map((b) => B.saveQuote(b.id, quote(), true)));
+    const ok = r.filter((x) => x.status === "fulfilled").map((x) => x.value.setId).sort();
+    expect(ok).toEqual([1, 2]);
+  });
+  it("allows 6pm after 12pm-3pm on the same set, and 4 a day at most", async () => {
+    for (const s of [12, 12, 18, 18]) await make({ startMin: h(s) });
+    await expect(make({ startMin: h(8) }, { packageId: 1 })).rejects.toThrow("No set is free");
+  });
+  it("is also enforced by the database", async () => {
+    const a = await make({}, { setId: 1 }), b = await make({}, { setId: 2 });
+    await expect(db().update(S.bookings).set({ setId: a.setId }).where(eq(S.bookings.id, b.id))).rejects.toThrow();
+  });
+  it("hides full times from clients and refuses them", async () => {
+    await make(); await make();
+    const open = await B.availableStarts(DAY, 2);
+    expect(open).not.toContain(h(12)); expect(open).toContain(h(18));
+    await expect(B.createEnquiry(details(), true)).rejects.toThrow("just taken");
+  });
+});
+
+describe("holds and closing", () => {
+  it("releases an unpaid hold but not one with a receipt", async () => {
+    const a = await make(), b = await make();
+    await B.submitReceipt(b.token, { file: "x.jpg", mime: "image/jpeg" });
+    await db().update(S.bookings).set({ holdExpiresAt: new Date(Date.now() - 1000) });
+    await B.releaseExpired();
+    expect((await get(a.id)).status).toBe("expired"); expect((await get(b.id)).status).toBe("receipt_uploaded");
+    await expect(B.submitReceipt(a.token, { file: "y.jpg", mime: "image/jpeg" })).rejects.toThrow();
+    expect((await B.saveQuote(a.id, quote(), true)).status).toBe("approved");
+  });
+  it("frees the set on cancel", async () => {
+    const a = await make(); await make(); await B.cancelBooking(a.id);
+    expect((await make()).setId).toBe(a.setId);
+  });
+  it("completes only past events with the balance paid", async () => {
+    const b = await make({ eventDate: "2020-01-01" }); await B.confirmDeposit(b.id, null);
+    await B.completePast(); expect((await get(b.id)).status).toBe("confirmed");
+    await B.markBalancePaid(b.id); await B.markBalancePaid(b.id);
+    await B.completePast(); expect((await get(b.id)).status).toBe("completed");
+  });
+  it("summarises what needs attention", async () => {
+    const b = await make(); await B.confirmDeposit(b.id, null);
+    const t = await buildDigest("2030-05-03");
+    expect(t).toContain("Balance not paid"); expect(t).toContain("RM549.00"); expect(t).toContain("Guestbook not ordered");
+  });
+});
+
+describe("Google", () => {
+  it("records a failure, keeps the booking, and updates one event on retry", async () => {
+    const { generateKeyPairSync } = await import("node:crypto"), fs = await import("node:fs/promises"), os = await import("node:os");
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+    const dir = await fs.mkdtemp(os.tmpdir() + "/ist-"), f = dir + "/sa.json";
+    await fs.writeFile(f, JSON.stringify({ client_email: "a@b.c", private_key: privateKey }));
+    Object.assign(process.env, { GOOGLE_SERVICE_ACCOUNT_FILE: f, GOOGLE_CALENDAR_ID: "cal", GOOGLE_SHEET_ID: "sheet" });
+    const seen: string[] = []; let calendarDown = true;
+    vi.stubGlobal("fetch", async (u: string, o: RequestInit) => {
+      seen.push(`${o.method} ${new URL(u).pathname}`);
+      if (u.includes("token")) return Response.json({ access_token: "t" });
+      if (u.includes("/calendar/")) return calendarDown ? new Response("down", { status: 500 }) : new Response("{}", { status: o.method === "POST" ? 409 : 200 });
+      return Response.json({});
+    });
+    try {
+      const b = await make(); await B.confirmDeposit(b.id, null);
+      let now = await get(b.id);
+      expect(now.status).toBe("confirmed"); expect(now.syncError).toContain("Google Calendar"); expect(now.sheetSyncedAt).not.toBeNull();
+      calendarDown = false; await B.syncGoogle(b.id); now = await get(b.id);
+      expect(now.syncError).toBeNull(); expect(now.calendarSyncedAt).not.toBeNull();
+      expect(seen.at(-1)).toMatch(/^PUT .*\/events\/[0-9a-f]{32}$/);
+      expect(seen.filter((s) => s.includes("append"))).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals(); await fs.rm(dir, { recursive: true });
+      for (const k of ["GOOGLE_SERVICE_ACCOUNT_FILE", "GOOGLE_CALENDAR_ID", "GOOGLE_SHEET_ID"]) delete process.env[k];
+    }
+  });
+});
