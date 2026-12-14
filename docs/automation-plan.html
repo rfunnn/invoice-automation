@@ -80,77 +80,87 @@ footer{margin-top:64px;border-top:1px solid var(--line);padding-top:18px;color:v
   <p class="lead">Build a small booking app on the existing VPS first, without the WhatsApp API. Most of the manual work is retyping the same details into the sheet, the invoice, the calendar and the group, and that needs no API. The API can be added later to remove the remaining taps.</p>
   <div class="totals">
     <div><b>About RM0 a month</b><span>to run, on the domain and VPS you already have</span></div>
-    <div><b>2 decisions, 3 sends</b><span>left for you on each booking</span></div>
+    <div><b>Enter details once</b><span>then send the invoice and group list with a few taps</span></div>
     <div><b>About 1 week</b><span>part-time, to the first useful version</span></div>
   </div>
 </header>
 
 <section>
-  <h2>How a booking will flow</h2>
+  <h2>How a booking flows</h2>
+  <p>You keep chatting with clients on WhatsApp. Once the deposit is in, you enter the booking and the app creates the invoice, calendar event and group list.</p>
   <div class="flow" tabindex="0" role="region" aria-label="Booking flow diagram">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 60 960 1216" role="img" aria-labelledby="flow-t" font-family="Segoe UI, system-ui, sans-serif">
-<title id="flow-t">Booking flow between client, app and you, from enquiry form to invoice</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 60 960 1084" role="img" aria-labelledby="flow-t" font-family="Segoe UI, system-ui, sans-serif">
+<title id="flow-t">Booking flow between client, app and you, from WhatsApp chat to invoice</title>
 <defs><marker id="flow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52607a"/></marker></defs>
-<rect width="960" height="1276" fill="#fff"/>
-<rect x="24" y="76" width="18" height="18" rx="4" fill="#1f5fd6"/><text x="52" y="91" font-size="17" fill="#52607a">Needs your decision. The app prepares everything else.</text>
-<rect x="24" y="116" width="296" height="1136" rx="10" fill="#f3f6fb"/><text x="172.0" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">Client</text>
-<rect x="332" y="116" width="296" height="1136" rx="10" fill="#f3f6fb"/><text x="480.0" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">App</text>
-<rect x="640" y="116" width="296" height="1136" rx="10" fill="#f3f6fb"/><text x="788.0" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">You</text>
-<path d="M172.0 276V358.0H346" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
-<path d="M480.0 408V490.0H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
-<path d="M788.0 540V622.0H306" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
-<path d="M172.0 672V754.0H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
-<path d="M788.0 804V886.0H614" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
-<path d="M480.0 936V1018.0H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
-<path d="M788.0 1068V1150.0H306" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
-<rect x="40" y="176" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="208" font-size="19" font-weight="700" fill="#14213a">Fills in the booking form</text>
-<text x="56" y="234" font-size="17" fill="#52607a">Opens the link from your</text>
-<text x="56" y="257" font-size="17" fill="#52607a">WhatsApp greeting</text>
-<rect x="348" y="308" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="364" y="340" font-size="19" font-weight="700" fill="#14213a">Checks for a free set</text>
-<text x="364" y="366" font-size="17" fill="#52607a">Suggests the transport charge</text>
-<text x="364" y="389" font-size="17" fill="#52607a">and notifies you</text>
-<rect x="656" y="440" width="264" height="100" rx="8" fill="#1f5fd6" stroke="#1f5fd6" stroke-width="1.5"/><text x="672" y="472" font-size="19" font-weight="700" fill="#fff">Tap Approve</text>
-<text x="672" y="498" font-size="17" fill="#fff">Pick package, check transport,</text>
-<text x="672" y="521" font-size="17" fill="#fff">send the ready message</text>
-<rect x="40" y="572" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="604" font-size="19" font-weight="700" fill="#14213a">Pays RM150 deposit</text>
-<text x="56" y="630" font-size="17" fill="#52607a">Agrees to the T&amp;C and</text>
-<text x="56" y="653" font-size="17" fill="#52607a">uploads the receipt</text>
-<rect x="656" y="704" width="264" height="100" rx="8" fill="#1f5fd6" stroke="#1f5fd6" stroke-width="1.5"/><text x="672" y="736" font-size="19" font-weight="700" fill="#fff">Tap Deposit received</text>
-<text x="672" y="762" font-size="17" fill="#fff">First check the money is in</text>
-<text x="672" y="785" font-size="17" fill="#fff">your bank account</text>
-<rect x="348" y="836" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="364" y="868" font-size="19" font-weight="700" fill="#14213a">Creates everything</text>
-<text x="364" y="894" font-size="17" fill="#52607a">Invoice PDF, calendar event</text>
-<text x="364" y="917" font-size="17" fill="#52607a">and group list text</text>
-<rect x="656" y="968" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="672" y="1000" font-size="19" font-weight="700" fill="#14213a">Send two messages</text>
-<text x="672" y="1026" font-size="17" fill="#52607a">Invoice link to the client,</text>
-<text x="672" y="1049" font-size="17" fill="#52607a">updated list to the group</text>
-<rect x="40" y="1100" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="1132" font-size="19" font-weight="700" fill="#14213a">Gets the invoice</text>
-<text x="56" y="1158" font-size="17" fill="#52607a">Booking is confirmed</text>
+<rect width="960" height="1144" fill="#fff"/>
+<rect x="24" y="76" width="18" height="18" rx="4" fill="#1f5fd6"/><text x="52" y="91" font-size="17" fill="#52607a">Needs your decision. The app prepares the paperwork.</text>
+<rect x="24" y="116" width="296" height="1004" rx="10" fill="#f3f6fb"/><text x="172" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">Client</text>
+<rect x="332" y="116" width="296" height="1004" rx="10" fill="#f3f6fb"/><text x="480" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">App</text>
+<rect x="640" y="116" width="296" height="1004" rx="10" fill="#f3f6fb"/><text x="788" y="149" text-anchor="middle" font-size="20" font-weight="700" fill="#14213a">You</text>
+<path d="M172 276V358H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M788 408V490H306" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M172 540V622H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M788 672V754H614" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M480 804V886H654" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<path d="M788 936V1018H306" fill="none" stroke="#52607a" stroke-width="2" marker-end="url(#flow-a)"/>
+<rect x="40" y="176" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="208" font-size="19" font-weight="700" fill="#14213a">Chats on WhatsApp</text>
+<text x="56" y="234" font-size="17" fill="#52607a">Sends the date, time, venue</text>
+<text x="56" y="257" font-size="17" fill="#52607a">and package</text>
+<rect x="656" y="308" width="264" height="100" rx="8" fill="#1f5fd6" stroke="#1f5fd6" stroke-width="1.5"/><text x="672" y="340" font-size="19" font-weight="700" fill="#fff">Check the date is free</text>
+<text x="672" y="366" font-size="17" fill="#fff">Look it up in the app, then</text>
+<text x="672" y="389" font-size="17" fill="#fff">send T&amp;C and bank details</text>
+<rect x="40" y="440" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="472" font-size="19" font-weight="700" fill="#14213a">Pays RM150 deposit</text>
+<text x="56" y="498" font-size="17" fill="#52607a">Agrees to the T&amp;C and sends</text>
+<text x="56" y="521" font-size="17" fill="#52607a">the receipt in the chat</text>
+<rect x="656" y="572" width="264" height="100" rx="8" fill="#1f5fd6" stroke="#1f5fd6" stroke-width="1.5"/><text x="672" y="604" font-size="19" font-weight="700" fill="#fff">Create the invoice</text>
+<text x="672" y="630" font-size="17" fill="#fff">Check the money is in your</text>
+<text x="672" y="653" font-size="17" fill="#fff">bank, then fill in one page</text>
+<rect x="348" y="704" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="364" y="736" font-size="19" font-weight="700" fill="#14213a">Creates everything</text>
+<text x="364" y="762" font-size="17" fill="#52607a">Invoice PDF, calendar event</text>
+<text x="364" y="785" font-size="17" fill="#52607a">and group list text</text>
+<rect x="656" y="836" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="672" y="868" font-size="19" font-weight="700" fill="#14213a">Send two messages</text>
+<text x="672" y="894" font-size="17" fill="#52607a">Invoice link to the client,</text>
+<text x="672" y="917" font-size="17" fill="#52607a">updated list to the group</text>
+<rect x="40" y="968" width="264" height="100" rx="8" fill="#fff" stroke="#9fb0cc" stroke-width="1.5"/><text x="56" y="1000" font-size="19" font-weight="700" fill="#14213a">Gets the invoice</text>
+<text x="56" y="1026" font-size="17" fill="#52607a">Booking is confirmed</text>
 </svg>
   </div>
   <table>
-    <thead><tr><th>Step</th><th>Now</th><th>After</th></tr></thead>
+    <thead><tr><th>Step</th><th>Before</th><th>With the app</th></tr></thead>
     <tbody>
-      <tr><td>1. Enquiry</td><td class="old" data-l="Now">Client types details in chat</td><td data-l="After">The WhatsApp greeting sends <code>book.yourdomain.com</code>. The client fills in a form, the app checks for a free set in that slot and you get a notification.</td></tr>
-      <tr><td>2. Confirm</td><td class="old" data-l="Now">You send T&amp;C and bank details</td><td data-l="After">You pick a package, check the transport charge and tap <strong>Approve</strong>. WhatsApp opens with a message ready, linking to a page with the T&amp;C, bank details and RM150 deposit.</td></tr>
-      <tr><td>3. Receipt</td><td class="old" data-l="Now">Client sends it in chat</td><td data-l="After">The client ticks "I agree" and uploads the receipt on that page.</td></tr>
-      <tr><td>4. Invoice</td><td class="old" data-l="Now">Fill in the sheet, find the ID, export the PDF</td><td data-l="After">You check the money arrived and tap <strong>Deposit received</strong>. The app creates the invoice number and PDF, and a ready message with the PDF link.</td></tr>
-      <tr><td>5. Calendar</td><td class="old" data-l="Now">Added by hand</td><td data-l="After">The same tap creates the event.</td></tr>
-      <tr><td>6. Group list</td><td class="old" data-l="Now">Typed by hand</td><td data-l="After">The app writes the list in your format. You tap <strong>Share</strong> and choose the group.</td></tr>
+      <tr><td>1. Enquiry</td><td class="old" data-l="Before">Client types details in chat</td><td data-l="With the app">No change. The client sends your usual WhatsApp form.</td></tr>
+      <tr><td>2. Check the date</td><td class="old" data-l="Before">Looked up by hand</td><td data-l="With the app">Open <strong>Create invoice</strong> and choose the date, start time and package. It tells you if a set is free. You don't need to submit it yet.</td></tr>
+      <tr><td>3. Deposit</td><td class="old" data-l="Before">You send T&amp;C and bank details, client sends the receipt</td><td data-l="With the app">No change. Ask the client to reply "agree" to the T&amp;C, because the app doesn't record agreement given in chat.</td></tr>
+      <tr><td>4. Create the invoice</td><td class="old" data-l="Before">Fill in the sheet, find the ID, export the PDF</td><td data-l="With the app">Check the money is in your bank. Open <strong>Create invoice</strong>, paste the client's form and check it. Choose the package and transport, answer yes to the deposit question, then tap <strong>Create invoice</strong>.</td></tr>
+      <tr><td>5. Invoice</td><td class="old" data-l="Before">Sent by hand</td><td data-l="With the app">The app numbers the invoice and makes the PDF. Tap <strong>Send invoice</strong> to open the client's chat with the link ready.</td></tr>
+      <tr><td>6. Calendar</td><td class="old" data-l="Before">Added by hand</td><td data-l="With the app">Added automatically once Google is connected. Until then, tap <strong>Add to Google Calendar</strong> and save.</td></tr>
+      <tr><td>7. Group list</td><td class="old" data-l="Before">Typed by hand</td><td data-l="With the app">The app writes the list in your format. Tap <strong>Share group list</strong> and choose the group.</td></tr>
     </tbody>
   </table>
   <div class="two">
     <div>
+      <h3>Avoid double bookings</h3>
+      <p>The app only knows about bookings you have entered, so add your existing future bookings first. To hold a date while you wait for the deposit, fill in <strong>Create invoice</strong> early and choose <strong>Not yet, hold the date</strong>. It stays on hold for 48 hours. When the money arrives, open the booking, then <strong>The client paid another way</strong>, and tap <strong>Deposit received</strong>.</p>
       <h3>Keep the payment check manual</h3>
-      <p>Receipt screenshots are easy to fake. Look for the deposit in the bank account before tapping <strong>Deposit received</strong>.</p>
+      <p>Receipt screenshots are easy to fake. Look for the deposit in your bank account before you create the invoice.</p>
     </div>
     <div>
-      <h3>Group text the app will write</h3>
+      <h3>Group text the app writes</h3>
       <pre>🔵12/12/2026 - Aisyah, Melaka
 -7pm-11pm
 -guestbook ordered</pre>
     </div>
   </div>
+  <h3 style="margin-top:32px">Your dashboard</h3>
+  <p>The first page after you sign in shows bookings sold and sales for each month, balances still to collect, and bookings that need your attention.</p>
+  <h3 style="margin-top:32px">When you're busy: let the client do it</h3>
+  <p>Send your booking form link, <code>book.yourdomain.com/book</code>, instead. You can use either way for each client.</p>
+  <ol>
+    <li>The client fills in the form and the app checks for a free set.</li>
+    <li>You set the price, tap <strong>Approve</strong> and send the ready message.</li>
+    <li>The client opens the link, agrees to the T&amp;C, pays and uploads the receipt.</li>
+    <li>You check your bank and tap <strong>Deposit received</strong>. The rest is the same.</li>
+  </ol>
 </section>
 
 <section>

@@ -83,7 +83,19 @@ describe("double bookings", () => {
     await make(); await make();
     const open = await B.availableStarts(DAY, 2);
     expect(open).not.toContain(h(12)); expect(open).toContain(h(18));
-    await expect(B.createEnquiry(details(), true)).rejects.toThrow("just taken");
+    await expect(B.createEnquiry(details({ endMin: h(14) }), true)).rejects.toThrow("just taken");
+  });
+  it("takes the package and extra hours from the client's start and end time", async () => {
+    const b = await B.createEnquiry(details({ startMin: h(12), endMin: h(17) }), true);
+    expect(b).toMatchObject({ packageId: 3, extraHours: 1, endMin: h(17), status: "enquiry" });
+    await expect(B.createEnquiry(details(), true)).rejects.toThrow("end time");
+    await expect(B.createEnquiry(details({ endMin: h(13) }), true)).rejects.toThrow("shortest package");
+    await B.updateDetails(b.id, details({ startMin: h(12), endMin: h(15) }));
+    expect(await get(b.id)).toMatchObject({ packageId: 2, extraHours: 0, endMin: h(15) });
+  });
+  it("doesn't change the hours of a priced booking when its details are edited", async () => {
+    const b = await make(); await B.updateDetails(b.id, details({ startMin: h(13), endMin: h(20) }));
+    expect(await get(b.id)).toMatchObject({ startMin: h(13), endMin: h(16), packageId: 2, extraHours: 0 });
   });
 });
 
@@ -111,6 +123,44 @@ describe("holds and closing", () => {
     const b = await make(); await B.confirmDeposit(b.id, null);
     const t = await buildDigest("2030-05-03");
     expect(t).toContain("Balance not paid"); expect(t).toContain("RM549.00"); expect(t).toContain("Guestbook not ordered");
+  });
+});
+
+describe("create invoice in one step", () => {
+  const ID = "11111111-1111-4111-8111-111111111111", paid = { existingNo: null, issuedOn: "2026-12-14" };
+  it("makes the booking and invoice once, even if sent many times", async () => {
+    const ids = await Promise.all(Array.from({ length: 4 }, () => B.createBooking(ID, details(), quote(), paid)));
+    expect(new Set(ids).size).toBe(1);
+    expect((await get(ids[0])).status).toBe("confirmed");
+    expect((await db().select().from(S.invoices)).map((i) => i.number)).toEqual([112]);
+  });
+  it("keeps a different client entered on a reused form", async () => {
+    const a = await B.createBooking(ID, details(), quote(), paid), b = await B.createBooking(ID, details({ phone: "0199999999" }), quote(), paid);
+    expect(a).not.toBe(b);
+  });
+  it("saves nothing and uses no number when no set is free", async () => {
+    await make(); await make();
+    await expect(B.createBooking(ID, details(), quote(), paid)).rejects.toThrow("No set is free");
+    expect(await db().select().from(S.bookings)).toHaveLength(2);
+    expect((await db().select().from(S.appSettings))[0].nextInvoiceNo).toBe(112);
+  });
+  it("can hold the date without an invoice", async () => {
+    const id = await B.createBooking(ID, details(), quote(), null);
+    expect((await get(id)).status).toBe("approved"); expect(await db().select().from(S.invoices)).toHaveLength(0);
+  });
+});
+
+describe("sales", () => {
+  it("adds up by invoice month and leaves out cancelled bookings", async () => {
+    const { yearSales, outstanding } = await import("@/lib/sales");
+    const sell = async (day: string, issuedOn: string, q = {}) => B.confirmDeposit((await make({ eventDate: day }, q)).id, null, issuedOn);
+    await sell("2030-01-01", "2026-11-30"); await sell("2030-01-02", "2026-12-01", { packageId: 1, transportSen: 8600 });
+    const gone = await sell("2030-01-03", "2026-12-02"); await B.cancelBooking(gone.bookingId);
+    await sell("2030-01-04", "2025-12-31");
+    const y = await yearSales(2026);
+    expect(y[10]).toMatchObject({ count: 1, sen: 69900 }); expect(y[11]).toMatchObject({ count: 1, sen: 68500 });
+    expect(y[11].packages.get("Seri")).toEqual({ count: 1, sen: 68500 });
+    expect(await outstanding()).toEqual({ count: 3, sen: 54900 + 53500 + 54900 });
   });
 });
 

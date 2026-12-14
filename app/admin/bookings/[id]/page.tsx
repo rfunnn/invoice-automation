@@ -41,7 +41,7 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
   const hid = <input type="hidden" name="id" value={id} />;
   const approving = b.status === "enquiry" || b.status === "expired", live = ["approved", "receipt_uploaded", "confirmed"].includes(b.status), closed = b.status === "cancelled" || b.status === "completed";
   const { name: _n, phone: _p, ...forQuote } = { ...b, tncText: null };
-  const quote = <QuoteForm key={`${b.status}-${b.setId}-${b.state}-${b.startMin}`} action={approving ? act.approve : act.saveQuote} approving={approving}
+  const quote = <QuoteForm key={`${b.status}-${b.setId}-${b.state}-${b.startMin}-${b.endMin}`} action={approving ? act.approve : act.saveQuote} approving={approving}
     packages={pk.filter((x) => x.active || x.id === b.packageId).map(({ id, name, hours, priceSen }) => ({ id, name, hours, priceSen }))}
     sets={sets.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name, jobs: others.filter((o) => o.setId === x.id).map((o) => `${time(o.startMin)} to ${time(o.endMin!)}, ${o.venue}`) }))}
     mapsUrl={`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: "Cheng, Melaka", destination: `${b.venue}, ${b.state}`, travelmode: "driving" })}`}
@@ -58,7 +58,8 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
         {b.status === "approved" && <section className="card next stack"><h2>Ask for the deposit</h2>
           <p>On hold until {b.holdExpiresAt && holdText(b.holdExpiresAt)}.</p><Send text={m.approved} phone={b.phone} label="Send on WhatsApp" />
           <details><summary>The client paid another way</summary><p className="hint" style={{ marginBottom: 12 }}>Use this if the receipt came through chat, or the booking already has an invoice.</p>
-            <ActionForm className="form" action={act.depositReceived} submit="Deposit received" confirm={`Have you seen the ${money(b.depositSen)} in your bank account?`}>{hid}<label>Existing invoice number, if any<input name="existingNo" placeholder="INV-00111" /></label></ActionForm></details></section>}
+            <ActionForm className="form" action={act.depositReceived} submit="Deposit received" confirm={`Have you seen the ${money(b.depositSen)} in your bank account?`}>{hid}<label>Existing invoice number, if any<input name="existingNo" placeholder="INV-00113" /></label>
+              <label>Invoice date<input type="date" name="issuedOn" defaultValue={today()} max={today()} /></label></ActionForm></details></section>}
         {b.status === "receipt_uploaded" && <section className="card next stack"><h2>Check the deposit</h2>
           <p>Look for {money(b.depositSen)} in your bank account. A screenshot alone isn&apos;t proof.</p>
           {receipt && <a href={`/admin/receipts/${receipt.id}`} target="_blank" rel="noreferrer">
@@ -80,13 +81,13 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
             <label>Guestbook design<input name="guestbookDesign" maxLength={200} defaultValue={b.guestbookDesign} /></label>
             <label className="check"><input type="checkbox" name="guestbookOrdered" defaultChecked={b.guestbookOrdered} /> Guestbook ordered</label></ActionForm></section>}
         {live && <details className="card"><summary>Change price, package or set</summary>{quote}</details>}
-        {!closed && <details className="card"><summary>Edit client and event</summary><BookingForm key={`${b.eventDate}-${b.startMin}`} mode="edit" id={id} action={act.saveDetails} today={today()} packages={[]}
+        {!closed && <details className="card"><summary>Edit client and event</summary><BookingForm key={`${b.eventDate}-${b.startMin}-${b.endMin}`} mode="edit" endMin={b.endMin} fixedHours={!approving} id={id} action={act.saveDetails} today={today()} packages={pk.filter((x) => x.active).map(({ id, name, hours, priceSen }) => ({ id, name, hours, priceSen }))}
           initial={{ name: b.name, phone: b.phone, category: b.category, venue: b.venue, state: b.state, eventDate: b.eventDate, startMin: b.startMin, setting: b.setting, notes: b.notes }} /></details>}
       </div>
       <div className="stack">
         <section className="card"><h2>Details</h2><dl className="facts">
           <dt>Phone</dt><dd><a href={waLink("", b.phone) ?? "#"} target="_blank" rel="noreferrer">{b.phone}</a></dd><dt>Venue</dt><dd>{b.venue}</dd><dt>State</dt><dd>{b.state}</dd>
-          <dt>Event</dt><dd>{b.category}, {b.setting.toLowerCase()}</dd>{approving && p && <><dt>Wants</dt><dd>{p.name}</dd></>}{b.notes && <><dt>Notes</dt><dd>{b.notes}</dd></>}</dl></section>
+          <dt>Event</dt><dd>{[b.category, b.setting.toLowerCase()].filter(Boolean).join(", ") || "Not recorded"}</dd>{approving && p && <><dt>Wants</dt><dd>{p.name}{b.extraHours > 0 && `, ${b.extraHours} extra hour${b.extraHours > 1 ? "s" : ""}`}</dd></>}{b.notes && <><dt>Notes</dt><dd>{b.notes}</dd></>}</dl></section>
         {others.length > 0 && <section className="card"><h2>Same day</h2><ul>{others.map((o) => <li key={o.id}><a href={`/admin/bookings/${o.id}`}>{time(o.startMin)} to {time(o.endMin!)}</a>, {sets.find((x) => x.id === o.setId)?.name}, {o.venue}</li>)}</ul></section>}
         {live && p && <section className="card"><h2>Price</h2><PriceTable b={b} packageName={p.name} /></section>}
         {(b.status === "confirmed" || b.status === "completed") && due > 0 && <section className="card"><h2>Balance</h2>

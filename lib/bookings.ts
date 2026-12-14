@@ -2,41 +2,44 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { db, type Tx } from "./db";
 import { appSettings, bookings, boothSets, invoices, packages, payments, type Booking } from "./db/schema";
-import { HOLDING, LAST_END, addDays, date, freeSets, invoiceNo, isSetFree, openStarts, time, today, totals, type Addon, type Job } from "./domain";
+import { HOLDING, LAST_END, addDays, date, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type Job } from "./domain";
 import { UserError } from "./errors";
 import { appendRow, calendarOn, deleteEvent, sheetOn, upsertEvent } from "./google";
 import { buildSnapshot } from "./invoice";
 import { getSettings } from "./settings";
 import { notify } from "./telegram";
 
-const token = () => randomBytes(24).toString("base64url");
+export const token = () => randomBytes(24).toString("base64url");
 const holding = inArray(bookings.status, [...HOLDING]);
 const adminUrl = (id: string) => `${process.env.APP_URL}/admin/bookings/${id}`;
 
 export type Details = {
   name: string; phone: string; category: string; venue: string; state: string;
-  eventDate: string; startMin: number; setting: string; packageId: number | null; notes: string;
+  eventDate: string; startMin: number; endMin?: number | null; setting: string; packageId: number | null; notes: string;
 };
 export type Quote = {
   packageId: number; setId: number | null; extraHours: number; newBackdrop: boolean; otherAddon: Addon | null;
   discountSen: number; discountNote: string; transportSen: number; distanceKm: number | null;
 };
+/** existingNo and issuedOn let an invoice made before this app keep its number and date. */
+export type Paid = { existingNo: number | null; issuedOn: string };
 
 // ---------- availability ----------
-async function jobsOn(x: Tx | ReturnType<typeof db>, day: string, exceptId?: string): Promise<Job[]> {
+export async function jobsOn(x: Tx | ReturnType<typeof db>, day: string, exceptId?: string): Promise<Job[]> {
   const rows = await x.select({ setId: bookings.setId, startMin: bookings.startMin, endMin: bookings.endMin }).from(bookings)
     .where(and(eq(bookings.eventDate, day), holding, exceptId ? ne(bookings.id, exceptId) : undefined));
   return rows as Job[];
 }
-const activeSets = async (x: Tx | ReturnType<typeof db>) =>
+export const activeSets = async (x: Tx | ReturnType<typeof db>) =>
   (await x.select({ id: boothSets.id }).from(boothSets).where(eq(boothSets.active, true)).orderBy(asc(boothSets.id))).map((r) => r.id);
 
-/** Start times a client can still choose. Reveals nothing about other bookings. */
-export async function availableStarts(day: string, hours: number) {
+/** Times a client can still choose. Reveals nothing about other bookings. */
+export async function availableSlots(day: string, hours: number) {
   await releaseExpired();
   const [s, sets, jobs] = await Promise.all([getSettings(), activeSets(db()), jobsOn(db(), day)]);
-  return openStarts(sets, jobs, hours, s);
+  return openSlots(sets, jobs, hours, s);
 }
+export const availableStarts = async (day: string, hours: number) => (await availableSlots(day, hours)).map((x) => x.start);
 
 /** Picks or checks a set. Callers must hold the day lock so two approvals can't race. */
 async function reserve(tx: Tx, b: { id: string; eventDate: string; startMin: number }, endMin: number, wanted: number | null) {
@@ -50,7 +53,7 @@ async function reserve(tx: Tx, b: { id: string; eventDate: string; startMin: num
   if (!free.length) throw new UserError(`No set is free on ${date(b.eventDate)} at ${time(b.startMin)}.`);
   return free[0];
 }
-const lockDay = (tx: Tx, day: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"day:" + day}))`);
+export const lockDay = (tx: Tx, day: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"day:" + day}))`);
 
 async function lockBooking(tx: Tx, id: string) {
   const [b] = await tx.select().from(bookings).where(eq(bookings.id, id)).for("update");
@@ -64,56 +67,86 @@ const getPackage = async (tx: Tx, id: number) => {
 };
 
 // ---------- enquiry ----------
+/** The start and end times decide the package and extra hours. */
+async function wanted(d: Pick<Details, "startMin" | "endMin">) {
+  if (!d.endMin) return null;
+  const active = await db().select().from(packages).where(eq(packages.active, true)), hours = (d.endMin - d.startMin) / 60, plan = planFor(active, hours);
+  if (!plan) throw new UserError(`The shortest package is ${Math.min(...active.map((p) => p.hours))} hours. Please choose a later end time.`);
+  return { hours, packageId: plan.pack.id, extraHours: plan.extraHours };
+}
 export async function createEnquiry(d: Details, fromClient: boolean) {
+  const want = await wanted(d);
   if (fromClient) {
     if (d.eventDate < today()) throw new UserError("Please choose a date in the future.");
-    const hours = d.packageId
-      ? (await db().select().from(packages).where(and(eq(packages.id, d.packageId), eq(packages.active, true))))[0]?.hours : 2;
-    if (!hours) throw new UserError("Please choose a package from the list.");
-    if (!(await availableStarts(d.eventDate, hours)).includes(d.startMin))
+    if (!want) throw new UserError("Please choose an end time.");
+    if (!(await availableStarts(d.eventDate, want.hours)).includes(d.startMin))
       throw new UserError("Sorry, that time was just taken. Please choose another time.");
   }
-  const [b] = await db().insert(bookings).values({ ...d, token: token() }).returning();
+  const [b] = await db().insert(bookings).values({ ...d, ...(want && { packageId: want.packageId, extraHours: want.extraHours }), token: token() }).returning();
   if (fromClient)
-    await notify(`New enquiry: ${b.name}\n${date(b.eventDate)}, ${time(b.startMin)}\n${b.venue}, ${b.state}\n${adminUrl(b.id)}`);
+    await notify(`New enquiry: ${b.name}\n${date(b.eventDate)}, ${time(b.startMin)} to ${time(b.endMin!)} (${want!.hours} hours)\n${b.venue}, ${b.state}\n${adminUrl(b.id)}`);
   return b;
 }
 
 // ---------- price, set and approval ----------
 /** Saves the price and set. With approve, it also holds the date and opens the client's deposit page. */
 export async function saveQuote(id: string, q: Quote, approve: boolean) {
-  const result = await db().transaction(async (tx) => {
-    const before = await lockBooking(tx, id);
-    await lockDay(tx, before.eventDate);
-    if (approve ? !["enquiry", "expired"].includes(before.status) : !["approved", "receipt_uploaded", "confirmed"].includes(before.status))
-      throw new UserError("This booking has already moved on. Refresh the page to see its current status.");
-    const s = await getSettings(tx), p = await getPackage(tx, q.packageId);
-    const endMin = before.startMin + (p.hours + q.extraHours) * 60;
-    if (endMin > LAST_END) throw new UserError(`This would end at ${time(endMin)}. Service ends at 11pm.`);
-    const addons: Addon[] = [];
-    if (q.extraHours) addons.push({ key: "hours", label: `Extra ${q.extraHours} hour${q.extraHours > 1 ? "s" : ""}`, sen: q.extraHours * s.extraHourSen });
-    if (q.newBackdrop) addons.push({ key: "backdrop", label: "New backdrop colour", sen: s.backdropSen });
-    if (q.otherAddon) addons.push(q.otherAddon);
-    const price = {
-      // Keep the agreed price unless the package itself changes.
-      priceSen: !approve && before.packageId === p.id ? before.priceSen : p.priceSen,
-      addons, discountSen: q.discountSen, transportSen: q.transportSen,
-      depositSen: approve ? s.depositSen : before.depositSen,
-    };
-    if (totals(price).due < 0) throw new UserError("The total is less than the deposit. Check the discount.");
-    const setId = await reserve(tx, before, endMin, q.setId);
-    const [b] = await tx.update(bookings).set({
-      ...price, packageId: p.id, extraHours: q.extraHours, endMin, setId, discountNote: q.discountNote, distanceKm: q.distanceKm,
-      ...(approve && { status: "approved" as const, holdExpiresAt: new Date(Date.now() + s.holdHours * 3_600_000) }),
-    }).where(eq(bookings.id, id)).returning();
-    await refreshInvoice(tx, b);
-    return b;
-  });
+  const result = await db().transaction((tx) => quoteIn(tx, id, q, approve));
   if (result.status === "confirmed") await syncGoogle(id);
   return result;
 }
+async function quoteIn(tx: Tx, id: string, q: Quote, approve: boolean) {
+  const before = await lockBooking(tx, id);
+  await lockDay(tx, before.eventDate);
+  if (approve ? !["enquiry", "expired"].includes(before.status) : !["approved", "receipt_uploaded", "confirmed"].includes(before.status))
+    throw new UserError("This booking has already moved on. Refresh the page to see its current status.");
+  const s = await getSettings(tx), p = await getPackage(tx, q.packageId);
+  const endMin = before.startMin + (p.hours + q.extraHours) * 60;
+  if (endMin > LAST_END) throw new UserError(`This would end at ${time(endMin)}. Service ends at 11pm.`);
+  const addons: Addon[] = [];
+  if (q.extraHours) addons.push({ key: "hours", label: `Extra ${q.extraHours} hour${q.extraHours > 1 ? "s" : ""}`, sen: q.extraHours * s.extraHourSen });
+  if (q.newBackdrop) addons.push({ key: "backdrop", label: "New backdrop colour", sen: s.backdropSen });
+  if (q.otherAddon) addons.push(q.otherAddon);
+  const price = {
+    // Keep the agreed price unless the package itself changes.
+    priceSen: !approve && before.packageId === p.id ? before.priceSen : p.priceSen,
+    addons, discountSen: q.discountSen, transportSen: q.transportSen,
+    depositSen: approve ? s.depositSen : before.depositSen,
+  };
+  if (totals(price).due < 0) throw new UserError("The total is less than the deposit. Check the discount.");
+  const setId = await reserve(tx, before, endMin, q.setId);
+  const [b] = await tx.update(bookings).set({
+    ...price, packageId: p.id, extraHours: q.extraHours, endMin, setId, discountNote: q.discountNote, distanceKm: q.distanceKm,
+    ...(approve && { status: "approved" as const, holdExpiresAt: new Date(Date.now() + s.holdHours * 3_600_000) }),
+  }).where(eq(bookings.id, id)).returning();
+  await refreshInvoice(tx, b);
+  return b;
+}
+
+/**
+ * Adds a booking the owner arranged by chat. With paid, it also issues the invoice. It all saves or none of it does.
+ * formId is the new booking's id, so sending the same form twice can't make two invoices.
+ */
+export async function createBooking(formId: string, d: Details, q: Quote, paid: Paid | null) {
+  await releaseExpired();
+  const { id, fresh } = await db().transaction(async (tx) => {
+    let [b] = await tx.insert(bookings).values({ ...d, id: formId, token: token() }).onConflictDoNothing().returning();
+    if (!b) {
+      const [old] = await tx.select().from(bookings).where(eq(bookings.id, formId));
+      if (old?.phone === d.phone && old.eventDate === d.eventDate && old.startMin === d.startMin) return { id: old.id, fresh: false };
+      // The browser's Back button can bring back a used form for a different client.
+      [b] = await tx.insert(bookings).values({ ...d, token: token() }).returning();
+    }
+    await quoteIn(tx, b.id, q, true);
+    if (paid) await confirmIn(tx, b.id, paid);
+    return { id: b.id, fresh: true };
+  });
+  if (fresh && paid) await syncGoogle(id);
+  return id;
+}
 
 export async function updateDetails(id: string, d: Omit<Details, "packageId">) {
+  const want = await wanted(d);
   const result = await db().transaction(async (tx) => {
     const before = await lockBooking(tx, id);
     if (["cancelled", "completed"].includes(before.status)) throw new UserError("This booking is closed and can't be changed.");
@@ -125,7 +158,7 @@ export async function updateDetails(id: string, d: Omit<Details, "packageId">) {
       const s = await getSettings(tx), jobs = await jobsOn(tx, d.eventDate, id);
       const keep = isSetFree(before.setId, jobs, d.startMin, endMin, s) ? before.setId : null;
       place = { endMin, setId: await reserve(tx, { id, eventDate: d.eventDate, startMin: d.startMin }, endMin, keep) };
-    }
+    } else place = { endMin: d.endMin ?? null, ...(want && { packageId: want.packageId, extraHours: want.extraHours }) };
     const [b] = await tx.update(bookings).set({
       name: d.name, phone: d.phone, category: d.category, venue: d.venue, state: d.state, eventDate: d.eventDate,
       startMin: d.startMin, setting: d.setting, notes: d.notes, ...place,
@@ -174,40 +207,41 @@ export async function rejectReceipt(id: string) {
 }
 
 /** Confirms the booking and issues its invoice. Safe to call twice: the second call returns the same invoice. */
-export async function confirmDeposit(id: string, existingNo: number | null) {
-  const inv = await db().transaction(async (tx) => {
-    const b = await lockBooking(tx, id);
-    const [already] = await tx.select().from(invoices).where(eq(invoices.bookingId, id));
-    if (already) return already;
-    if (!["approved", "receipt_uploaded"].includes(b.status)) throw new UserError("Approve this booking first.");
-
-    let number = existingNo;
-    if (number) {
-      const [used] = await tx.select({ id: invoices.id }).from(invoices).where(eq(invoices.number, number));
-      if (used) throw new UserError(`${invoiceNo(number)} is already used by another booking.`);
-    } else {
-      // This update locks the settings row, so two confirmations can't get the same number.
-      do {
-        const [r] = await tx.update(appSettings).set({ nextInvoiceNo: sql`${appSettings.nextInvoiceNo} + 1` })
-          .where(eq(appSettings.id, 1)).returning({ next: appSettings.nextInvoiceNo });
-        number = r.next - 1;
-      } while ((await tx.select({ id: invoices.id }).from(invoices).where(eq(invoices.number, number))).length);
-    }
-
-    const [latest] = await tx.select().from(payments).where(and(eq(payments.bookingId, id), eq(payments.kind, "deposit")))
-      .orderBy(sql`${payments.createdAt} desc`).limit(1);
-    if (latest) await tx.update(payments).set({ verifiedAt: new Date() }).where(eq(payments.id, latest.id));
-    else await tx.insert(payments).values({ bookingId: id, kind: "deposit", amountSen: b.depositSen, verifiedAt: new Date() });
-
-    await tx.update(bookings).set({ status: "confirmed", holdExpiresAt: null }).where(eq(bookings.id, id));
-    const [row] = await tx.insert(invoices).values({
-      number, token: token(), bookingId: id, issuedOn: today(),
-      snapshot: buildSnapshot(b, await getPackage(tx, b.packageId!), await getSettings(tx)),
-    }).returning();
-    return row;
-  });
+export async function confirmDeposit(id: string, existingNo: number | null, issuedOn = today()) {
+  const inv = await db().transaction((tx) => confirmIn(tx, id, { existingNo, issuedOn }));
   await syncGoogle(id);
   return inv;
+}
+async function confirmIn(tx: Tx, id: string, { existingNo, issuedOn }: Paid) {
+  const b = await lockBooking(tx, id);
+  const [already] = await tx.select().from(invoices).where(eq(invoices.bookingId, id));
+  if (already) return already;
+  if (!["approved", "receipt_uploaded"].includes(b.status)) throw new UserError("Approve this booking first.");
+
+  let number = existingNo;
+  if (number) {
+    const [used] = await tx.select({ id: invoices.id }).from(invoices).where(eq(invoices.number, number));
+    if (used) throw new UserError(`${invoiceNo(number)} is already used by another booking.`);
+  } else {
+    // This update locks the settings row, so two confirmations can't get the same number.
+    do {
+      const [r] = await tx.update(appSettings).set({ nextInvoiceNo: sql`${appSettings.nextInvoiceNo} + 1` })
+        .where(eq(appSettings.id, 1)).returning({ next: appSettings.nextInvoiceNo });
+      number = r.next - 1;
+    } while ((await tx.select({ id: invoices.id }).from(invoices).where(eq(invoices.number, number))).length);
+  }
+
+  const [latest] = await tx.select().from(payments).where(and(eq(payments.bookingId, id), eq(payments.kind, "deposit")))
+    .orderBy(sql`${payments.createdAt} desc`).limit(1);
+  if (latest) await tx.update(payments).set({ verifiedAt: new Date() }).where(eq(payments.id, latest.id));
+  else await tx.insert(payments).values({ bookingId: id, kind: "deposit", amountSen: b.depositSen, verifiedAt: new Date() });
+
+  await tx.update(bookings).set({ status: "confirmed", holdExpiresAt: null }).where(eq(bookings.id, id));
+  const [row] = await tx.insert(invoices).values({
+    number, token: token(), bookingId: id, issuedOn,
+    snapshot: buildSnapshot(b, await getPackage(tx, b.packageId!), await getSettings(tx)),
+  }).returning();
+  return row;
 }
 
 export async function markBalancePaid(id: string) {

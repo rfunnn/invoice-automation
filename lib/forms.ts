@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { packages, type Package } from "./db/schema";
 import { db } from "./db";
-import { CATEGORIES, STATES, isDate, parseMoney, waNumber } from "./domain";
+import { CATEGORIES, LAST_END, MAX_HOURS, STATES, isDate, parseMoney, waNumber } from "./domain";
 import { UserError } from "./errors";
 import type { Details, Quote } from "./bookings";
 
@@ -37,9 +37,16 @@ export const detailsSchema: z.ZodType<Details> = z.object({
   state: pick(STATES, "a state"),
   eventDate: z.string().refine(isDate, "Please choose the event date."),
   startMin: z.string({ error: "Please choose a start time." }).regex(/^\d+$/, "Please choose a start time.").transform(Number).refine((n) => n < 1440, "Please choose a start time."),
+  endMin: id,
   setting: pick(["Indoor", "Outdoor"], "indoor or outdoor"),
   packageId: id,
   notes: z.string().trim().max(1000, "Please shorten the notes.").default(""),
+}).superRefine((v, c) => {
+  if (v.endMin === null) return;
+  const hours = (v.endMin - v.startMin) / 60, stop = (message: string) => c.addIssue({ code: "custom", message });
+  if (hours <= 0) stop("The end time must be after the start time.");
+  else if (v.endMin > LAST_END) stop("Service ends at 11pm. Please choose an earlier end time.");
+  else if (!Number.isInteger(hours) || hours > MAX_HOURS) stop(`Please choose a whole number of hours, up to ${MAX_HOURS}.`);
 }) as unknown as z.ZodType<Details>;
 
 export const quoteSchema: z.ZodType<Quote> = z.object({

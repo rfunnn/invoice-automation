@@ -44,7 +44,7 @@ export function eventText(b: Booking) {
   return {
     summary: `${b.name}, ${b.venue}`,
     location: `${b.venue}, ${b.state}`,
-    description: [`Phone: ${b.phone}`, `${b.category}, ${b.setting}`, b.backdrop && `Backdrop: ${b.backdrop}`,
+    description: [`Phone: ${b.phone}`, [b.category, b.setting].filter(Boolean).join(", "), b.backdrop && `Backdrop: ${b.backdrop}`,
       `Balance: ${money(totals(b).due)}`, b.notes && `Notes: ${b.notes}`,
       `${process.env.APP_URL}/admin/bookings/${b.id}`].filter(Boolean).join("\n"),
   };
@@ -74,6 +74,13 @@ export function calendarLink(b: Booking) {
     action: "TEMPLATE", text: t.summary, location: t.location, details: t.description,
     dates: `${f(b.startMin)}/${f(b.endMin!)}`, ctz: "Asia/Kuala_Lumpur",
   });
+}
+
+/** Every cell of the hand-kept Sales tab, as shown on screen. */
+export async function readSalesTab(): Promise<string[][]> {
+  const res = await call(`https://sheets.googleapis.com/v4/spreadsheets/${process.env.GOOGLE_SHEET_ID}/values/${encodeURIComponent("'Sales'!A:U")}`, "GET");
+  await must(res, "Google Sheets");
+  return (await res.json()).values ?? [];
 }
 
 export async function appendRow(b: Booking, inv: Invoice) {

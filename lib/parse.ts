@@ -1,4 +1,4 @@
-import { STATES, isDate } from "./domain";
+import { LAST_END, STATES, isDate } from "./domain";
 
 const pad = (n: number | string) => String(n).padStart(2, "0");
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -33,6 +33,16 @@ function parseStart(s: string) {
   return hour * 60 + Number(m ?? 0);
 }
 
+/** The end of "12pm-3pm". Only read when the text clearly gives a range of whole hours. */
+function parseEnd(s: string, start: number | undefined) {
+  const m = s.toLowerCase().match(/^\D*\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|pagi|tengah ?hari|petang|malam)?\s*(?:-|–|to|till?|until|hingga|sampai)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|pagi|tengah ?hari|petang|malam)?/);
+  if (!m || start === undefined) return undefined;
+  const h = Number(m[1]), min = Number(m[2] ?? 0);
+  const options = m[3] ? [(h % 12) + (["am", "pagi"].includes(m[3]) ? 0 : 12)] : [h, h + 12];
+  const end = options.map((x) => x * 60 + min).find((x) => x > start);
+  return end && end <= LAST_END && (end - start) % 60 === 0 ? end : undefined;
+}
+
 /** Reads the form clients fill in inside the WhatsApp chat. Anything unclear is left blank for the owner. */
 export function parseWhatsAppForm(text: string) {
   const get = (label: string) =>
@@ -41,9 +51,10 @@ export function parseWhatsAppForm(text: string) {
   const setting = get("indoor\\s*/\\s*outdoor");
   const low = venue?.toLowerCase() ?? "";
   const state = STATES.find((s) => low.includes(s.toLowerCase())) ?? (/\b(kl|kuala lumpur)\b/.test(low) ? "Kuala Lumpur" : undefined);
+  const when = get("time") ?? "", startMin = parseStart(when);
   return {
     name: get("name"), phone: get("phone(?: no\\.?| number)?"), categoryText: get("event category"), venue, state,
-    eventDate: parseDate(get("date") ?? ""), startMin: parseStart(get("time") ?? ""),
+    eventDate: parseDate(get("date") ?? ""), startMin, endMin: parseEnd(when, startMin),
     setting: setting && /outdoor/i.test(setting) ? "Outdoor" : setting && /indoor/i.test(setting) ? "Indoor" : undefined,
   };
 }

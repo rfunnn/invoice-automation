@@ -5,15 +5,16 @@ import type { Result } from "@/lib/forms";
 /** Submits to a server action, keeps what was typed if there's an error, and blocks double submits. */
 export function ActionForm({ action, children, submit, busy = "Saving…", className, kind = "primary", confirm }: {
   action: (fd: FormData) => Promise<Result>; children?: ReactNode; submit: string; busy?: string;
-  className?: string; kind?: "primary" | "secondary" | "danger"; confirm?: string;
+  className?: string; kind?: "primary" | "secondary" | "danger"; confirm?: string | ((fd: FormData) => string | undefined);
 }) {
   const [pending, start] = useTransition();
   const [result, setResult] = useState<Result>();
   return (
     <form className={className} onSubmit={(e) => {
       e.preventDefault();
-      if (pending || (confirm && !window.confirm(confirm))) return;
-      const fd = new FormData(e.currentTarget);
+      if (pending) return;
+      const fd = new FormData(e.currentTarget), ask = typeof confirm === "function" ? confirm(fd) : confirm;
+      if (ask && !window.confirm(ask)) return;
       setResult(undefined);
       start(async () => {
         try { setResult(await action(fd)); }

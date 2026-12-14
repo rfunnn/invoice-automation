@@ -80,13 +80,26 @@ export function freeSets(sets: number[], jobs: Job[], start: number, end: number
   return sets.filter((id) => isSetFree(id, jobs, start, end, r)).sort((a, b) => load(a) - load(b));
 }
 
-export const FIRST_START = 8 * 60, LAST_END = 23 * 60; // T&C: service ends at 11pm.
+export const MAX_HOURS = 12, FIRST_START = 8 * 60, LAST_END = 23 * 60; // T&C: service ends at 11pm.
 
-export function openStarts(sets: number[], jobs: Job[], hours: number, r: Rules) {
-  const out: number[] = [];
-  for (let s = FIRST_START; s + hours * 60 <= LAST_END; s += 30)
-    if (freeSets(sets, jobs, s, s + hours * 60, r).length) out.push(s);
+/** Every start with room for at least this many hours, and the latest end a set is free for, in whole hours. */
+export function openSlots(sets: number[], jobs: Job[], hours: number, r: Rules) {
+  const out: { start: number; latest: number }[] = [];
+  const free = (s: number, e: number) => e <= LAST_END && freeSets(sets, jobs, s, e, r).length > 0;
+  for (let start = FIRST_START; start + hours * 60 <= LAST_END; start += 30) {
+    let latest = start + hours * 60;
+    if (!free(start, latest)) continue;
+    while (latest - start < MAX_HOURS * 60 && free(start, latest + 60)) latest += 60;
+    out.push({ start, latest });
+  }
   return out;
+}
+export const openStarts = (sets: number[], jobs: Job[], hours: number, r: Rules) => openSlots(sets, jobs, hours, r).map((x) => x.start);
+
+/** The longest package that fits the hours wanted, plus extra hours for the rest. Undefined when it's shorter than every package. */
+export function planFor<P extends { hours: number }>(packs: P[], hours: number) {
+  const pack = packs.filter((p) => p.hours <= hours).sort((a, b) => b.hours - a.hours)[0];
+  return pack && { pack, extraHours: hours - pack.hours };
 }
 
 /** Rough check that a set can drive between two venues. Assumes a trip through Cheng at 70 km/h plus 2 hours to pack and set up. */

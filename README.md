@@ -1,6 +1,12 @@
 # Istiadat Photobooth booking system
 
-Clients book at your domain. You approve, they pay the deposit and upload a receipt, and you confirm. The invoice PDF, calendar event and group list are then made for you.
+Chat with clients on WhatsApp as usual. Once the deposit is in your bank, enter the booking on one page and the app makes the invoice PDF, calendar event and group list.
+
+| Page | Who | What |
+|---|---|---|
+| `/` | You | Dashboard: sales by month, balances to collect, what needs attention |
+| `/admin/new` | You | Create an invoice, or hold a date until the deposit arrives |
+| `/book` | Clients | Optional form. Clients check a date, then pay and upload the receipt themselves |
 
 ## Put it on the VPS
 
@@ -47,8 +53,8 @@ server {
 
 1. Sign in at `/login`.
 2. In **Settings**, add your bank details and check the next invoice number and the transport rate.
-3. Add every future booking you already have, or the form will offer clients dates that are taken. Use **Add booking**, approve it, then open **The client paid another way** and enter its existing invoice number.
-4. Change the WhatsApp greeting message to send your booking link.
+3. Bring in your existing bookings: open **Customers > Import from Google Sheet** and choose the Sales tab downloaded as CSV. You see a preview first. Or add them one by one, or the form will offer clients dates that are taken. Use **Create invoice**, open **This booking already has an invoice**, and enter its number and date so sales land in the right month.
+4. If you want clients to fill in the form themselves, add `https://book.yourdomain.com/book` to your WhatsApp greeting.
 
 ## Telegram alerts (free, optional)
 
@@ -67,6 +73,8 @@ Without this, each confirmed booking has an **Add to Google Calendar** button in
 3. In Google Calendar, share your calendar with the service account's email and allow **Make changes to events**. Copy the calendar ID from its settings.
 4. Share your Google Sheet with the same email as **Editor**. Add a new tab named `Bookings App`. The app adds one row per confirmed booking there and never touches your other tabs. Later edits to a booking don't change its row.
 5. Fill in the `GOOGLE_` lines in `.env` (the sheet ID is the long code in its link), then run `docker compose up -d`.
+
+Once this is set up, **Customers > Import from Google Sheet** can also read a tab named `Sales` in the same sheet directly, without a CSV file.
 
 Columns: invoice no, invoice date, name, phone, venue, state, event date, time, package, price, add-ons, discount, transport, total, deposit, balance.
 

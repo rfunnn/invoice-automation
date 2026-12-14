@@ -17,5 +17,5 @@ SELECT p.name, p.hours, p.price, ARRAY['Unlimited Prints size 2R (2”X6”)', '
   'FREE 4R print with frame for couple', 'FREE guestbook', 'Customized 1 photo template', 'EXCLUDE Transport charges']
 FROM (VALUES (1, 'Seri', 2, 59900), (2, 'Impian', 3, 69900), (3, 'Mahligai', 4, 89900)) AS p(ord, name, hours, price) ORDER BY p.ord;
 --> statement-breakpoint
--- The last invoice made by hand was INV-00111.
-INSERT INTO "app_settings" ("id", "next_invoice_no") VALUES (1, 112);
+-- The last invoice made by hand was INV-00113.
+INSERT INTO "app_settings" ("id", "next_invoice_no") VALUES (1, 114);

@@ -25,7 +25,7 @@ export async function buildDigest(day = today()) {
     receipts && `Receipts to check: ${receipts}`,
     enquiries && `Enquiries to answer: ${enquiries}`,
   ].filter(Boolean);
-  return parts.length ? `${parts.join("\n\n")}\n\n${process.env.APP_URL}/admin` : null;
+  return parts.length ? `${parts.join("\n\n")}\n\n${process.env.APP_URL}/` : null;
 }
 
 export async function runJobs() {

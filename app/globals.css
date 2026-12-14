@@ -39,6 +39,7 @@ input[type=radio],input[type=checkbox]{width:20px;height:20px;accent-color:var(-
 label.check{display:flex;align-items:center;gap:10px;min-height:46px;align-self:end}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .grid2>*{min-width:0}
+.when{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:18px}.when>*{min-width:0}
 .aligned{align-self:end;padding-bottom:4px}
 fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-weight:600;font-size:.95rem;padding:0;margin-bottom:6px}
 label.option{display:flex;align-items:center;gap:14px;padding:13px 16px;border:1px solid var(--line);background:#fff;cursor:pointer;margin-top:-1px}
@@ -103,3 +104,32 @@ pre.text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;backg
 .login{max-width:360px;margin:12vh auto;padding:0 20px;display:grid;gap:24px}.login img{width:150px;height:auto;justify-self:center}
 @media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.rows a{grid-template-columns:1fr auto}.rows .who{grid-column:1/-1;grid-row:2}}
 @media(max-width:520px){.grid2{grid-template-columns:minmax(0,1fr)}}
+
+/* dashboard */
+.narrow{max-width:720px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;border-block:1px solid var(--line)}
+.stats div{padding:16px 20px;border-left:1px solid var(--line)}.stats div:first-child{border-left:0;padding-left:0}
+.stats dt{color:var(--soft);font-size:.92rem}.stats dd{margin:2px 0 0;font-size:1.65rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.packs{max-width:520px}
+.price thead>tr>*{color:var(--soft);font-size:.92rem}
+.chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding-top:44px}
+.axis{height:180px;display:flex;flex-direction:column;justify-content:space-between;text-align:right;color:var(--soft);font-size:.8rem;line-height:1}
+.axis span:first-child{margin-top:-6px}.axis span:last-child{margin-bottom:-6px}
+.bars{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
+  background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 90px/100% 1px no-repeat,linear-gradient(#a8957f,#a8957f) 0 179px/100% 1px no-repeat}
+.bars a{position:relative;display:block;text-decoration:none;color:var(--soft);text-align:center;font-size:.85rem}
+.plot{height:180px;display:flex;align-items:flex-end;justify-content:center}
+.bar{width:min(24px,64%);background:#b98a76;border-radius:4px 4px 0 0}
+.bars a:hover .bar,.bars a:focus-visible .bar,.bars a[aria-current] .bar{background:var(--maroon)}
+.tick{display:block;padding:7px 0}.bars a[aria-current] .tick{color:var(--ink);font-weight:700}
+.tip{display:none;position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:6px;padding:5px 10px;line-height:1.35;white-space:nowrap;pointer-events:none;z-index:2}
+.tip strong{display:block}.bars li:nth-last-child(-n+2) .tip{left:auto;right:0;transform:none}.bars li:nth-child(-n+2) .tip{left:0;transform:none}
+.bars a:hover .tip,.bars a:focus-visible .tip{display:block}
+@media(max-width:900px){.stats{grid-template-columns:1fr 1fr}.stats div:nth-child(odd){border-left:0;padding-left:0}}
+@media(max-width:600px){.stats{grid-template-columns:1fr}.stats div,.stats div:first-child{border-left:0;padding:10px 0}.tick span{display:none}}
+
+/* customers and import */
+.scroll{overflow-x:auto}
+.people th,.people td{padding:11px 20px 11px 0}.people td:last-child{padding-right:0}
+.people th small{display:block}.people tbody th:first-child{min-width:180px}
+.rows.plain li{padding:12px 16px;display:grid;gap:2px}

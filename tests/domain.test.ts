@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, freeSets, groupList, isDate, money, openStarts, parseMoney, suggestTransport, time, totals, travelWarning, waLink, waNumber } from "@/lib/domain";
+import { addDays, freeSets, groupList, isDate, money, openSlots, openStarts, parseMoney, planFor, suggestTransport, time, totals, travelWarning, waLink, waNumber } from "@/lib/domain";
 import { parseWhatsAppForm } from "@/lib/parse";
 
 const R = { gapMin: 120, maxJobs: 2 }, h = (n: number) => n * 60;
@@ -23,6 +23,15 @@ describe("availability", () => {
   it("never offers a start that would pass 11pm", () => {
     expect(openStarts([1], [], 4, R).at(-1)).toBe(h(19));
     expect(openStarts([1], [], 2, R).at(-1)).toBe(h(21));
+  });
+  it("gives the latest end before the next job", () => {
+    const slots = openSlots([1], [{ setId: 1, startMin: h(19), endMin: h(22) }], 2, R);
+    expect(slots.find((x) => x.start === h(12))).toEqual({ start: h(12), latest: h(17) });
+    expect(slots.find((x) => x.start === h(16))).toBeUndefined();
+  });
+  it("matches hours to a package and extra hours", () => {
+    const packs = [2, 3, 4].map((hours) => ({ hours }));
+    expect([1, 2, 3, 6].map((n) => { const x = planFor(packs, n); return x && [x.pack.hours, x.extraHours]; })).toEqual([undefined, [2, 0], [3, 0], [4, 2]]);
   });
   it("warns when two venues are too far apart", () => {
     const a = { startMin: h(12), endMin: h(15), km: 154 };
@@ -66,6 +75,9 @@ describe("text", () => {
   });
   it.each([["7-11pm", 19], ["11-3pm", 11], ["11am to 3pm", 11], ["7 malam", 19], ["19:00", 19], ["12-3pm", 12]])("reads time %s", (t, hr) => {
     expect(parseWhatsAppForm(`Time: ${t}`).startMin).toBe(h(hr as number));
+  });
+  it.each([["7-11pm", 23], ["11-3pm", 15], ["11am to 3pm", 15], ["7pm till 10pm", 22], ["12-3pm", 15], ["7 malam", 0], ["2pm 4 hours", 0], ["12pm-3.30pm", 0]])("reads the end of %s", (t, hr) => {
+    expect(parseWhatsAppForm(`Time: ${t}`).endMin).toBe(hr ? h(hr as number) : undefined);
   });
   it("reads written dates", () => expect(parseWhatsAppForm("Date: 5 Disember 2027").eventDate).toBe("2027-12-05"));
   it("leaves blanks blank", () => expect(parseWhatsAppForm("*Name:* \n*Phone No:* \n*Date:*").name).toBeUndefined());

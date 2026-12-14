@@ -1,15 +1,33 @@
 "use client";
-import { useState } from "react";
-import { money, parseMoney, suggestTransport, time, totals, type Addon } from "@/lib/domain";
+import { useEffect, useState } from "react";
+import { money, parseMoney, planFor, suggestTransport, time, totals, type Addon } from "@/lib/domain";
 import type { Result } from "@/lib/forms";
 import { ActionForm } from "./ActionForm";
 
 type Pkg = { id: number; name: string; hours: number; priceSen: number };
-export function QuoteForm(p: {
-  action: (fd: FormData) => Promise<Result>; approving: boolean; packages: Pkg[]; sets: { id: number; name: string; jobs: string[] }[]; mapsUrl: string;
+type Fields = {
+  approving: boolean; packages: Pkg[]; sets: { id: number; name: string; jobs?: string[] }[]; mapsUrl: string;
   rates: { perKm: number; hour: number; backdrop: number; deposit: number };
   b: { id: string; state: string; startMin: number; packageId: number | null; priceSen: number; setId: number | null; extraHours: number; addons: Addon[]; discountSen: number; discountNote: string; transportSen: number; distanceKm: number | null };
-}) {
+  /** When given, shows whether a set is free on this day. */
+  day?: string;
+  /** Hours between the start and end time on the same form. Package and extra hours follow it, and report back when changed. */
+  wanted?: number; onLength?: (hours: number) => void;
+};
+/** Asks before saving when an out-of-state booking has no transport charge. */
+export const transportCheck = (state: string) => (fd: FormData) =>
+  state !== "Melaka" && !String(fd.get("transport") ?? "").trim() ? `Transport to ${state} is blank, so it will be free. Continue?` : undefined;
+
+export function QuoteForm({ action, ...p }: Fields & { action: (fd: FormData) => Promise<Result> }) {
+  return (
+    <ActionForm action={action} className="form" submit={p.approving ? "Approve" : "Save price and set"} confirm={transportCheck(p.b.state)}>
+      <input type="hidden" name="id" value={p.b.id} />
+      <QuoteFields {...p} />
+    </ActionForm>
+  );
+}
+
+export function QuoteFields(p: Fields) {
   const { b, rates } = p, rm = (sen: number) => (sen ? String(sen / 100) : ""), other = b.addons.find((a) => a.key === "other");
   const [pkg, setPkg] = useState(b.packageId ? String(b.packageId) : "");
   const [hours, setHours] = useState(String(b.extraHours));
@@ -23,24 +41,43 @@ export function QuoteForm(p: {
   const suggested = suggestTransport(b.state, Number(km) || null, rates.perKm);
   const addons: Addon[] = [{ key: "hours", label: "", sen: xh * rates.hour }, { key: "backdrop", label: "", sen: backdrop ? rates.backdrop : 0 }, { key: "other", label: "", sen: parseMoney(oAmt) ?? 0 }];
   const t = chosen && totals({ priceSen: !p.approving && b.packageId === chosen.id ? b.priceSen : chosen.priceSen, addons, discountSen: parseMoney(discount) ?? 0, transportSen: parseMoney(transport) ?? 0, depositSen: rates.deposit });
-  const needsTransport = b.state !== "Melaka" && transport.trim() === "";
+  const length = chosen ? chosen.hours + xh : 0;
+  useEffect(() => {
+    const plan = p.wanted && p.wanted !== length ? planFor(p.packages, p.wanted) : undefined;
+    if (plan) { setPkg(String(plan.pack.id)); setHours(String(plan.extraHours)); }
+  }, [p.wanted]);
+  const pick = (id: string, extra: string) => {
+    setPkg(id); setHours(extra);
+    const x = p.packages.find((k) => String(k.id) === id);
+    if (x) p.onLength?.(x.hours + (Number(extra) || 0));
+  };
+  const [open, setOpen] = useState<number[] | null>(null);
+  useEffect(() => {
+    setOpen(null);
+    if (!p.day || !length) return;
+    const stop = new AbortController();
+    fetch(`/api/availability?date=${p.day}&hours=${length}`, { signal: stop.signal })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => setOpen(j?.starts ?? null)).catch(() => {});
+    return () => stop.abort();
+  }, [p.day, length]);
 
   return (
-    <ActionForm action={p.action} className="form" submit={p.approving ? "Approve" : "Save price and set"}
-      confirm={needsTransport ? `Transport to ${b.state} is blank, so it will be free. Continue?` : undefined}>
-      <input type="hidden" name="id" value={b.id} />
+    <>
       <div className="grid2">
-        <label>Package<select name="packageId" required value={pkg} onChange={(e) => setPkg(e.target.value)}>
+        <label>Package<select name="packageId" required value={pkg} onChange={(e) => pick(e.target.value, hours)}>
           <option value="">Choose a package</option>
           {p.packages.map((x) => <option key={x.id} value={x.id}>{x.name}, {x.hours} hours, {money(x.priceSen)}</option>)}
         </select></label>
         <label>Photobooth set<select name="setId" defaultValue={b.setId ?? ""}>
           <option value="">Choose a free set for me</option>
-          {p.sets.map((x) => <option key={x.id} value={x.id}>{x.name}{x.jobs.length ? ` (${x.jobs.join(", ")})` : " (no other job)"}</option>)}
+          {p.sets.map((x) => <option key={x.id} value={x.id}>{x.name}{!x.jobs ? "" : x.jobs.length ? ` (${x.jobs.join(", ")})` : " (no other job)"}</option>)}
         </select></label>
       </div>
+      {open && b.startMin >= 0 && b.startMin % 30 === 0 && (open.includes(b.startMin)
+        ? <p className="msg good" role="status">A set is free at {time(b.startMin)}.</p>
+        : <p className="msg bad" role="status">No set is free at {time(b.startMin)}. {open.length ? `Free start times: ${open.map(time).join(", ")}.` : "This date is full."}</p>)}
       <div className="grid2">
-        <label>Extra hours, {money(rates.hour)} each<input name="extraHours" type="number" min={0} max={8} value={hours} onChange={(e) => setHours(e.target.value)} /></label>
+        <label>Extra hours, {money(rates.hour)} each<input name="extraHours" type="number" min={0} max={8} value={hours} onChange={(e) => pick(pkg, e.target.value)} /></label>
         <label className="check"><input type="checkbox" name="newBackdrop" checked={backdrop} onChange={(e) => setBackdrop(e.target.checked)} /> New backdrop colour, {money(rates.backdrop)}</label>
       </div>
       {b.state === "Melaka" ? <p className="hint">Transport is free within Melaka. You can still enter a charge.</p> : (
@@ -61,8 +98,8 @@ export function QuoteForm(p: {
           <label>Amount (RM)<input name="otherAmount" inputMode="decimal" value={oAmt} onChange={(e) => setOAmt(e.target.value)} /></label>
         </div>
       </details>
-      {t && chosen && <p className="total" aria-live="polite"><span>{time(b.startMin)} to {time(b.startMin + (chosen.hours + xh) * 60)}</span>
+      {t && chosen && b.startMin >= 0 && <p className="total" aria-live="polite"><span>{time(b.startMin)} to {time(b.startMin + (chosen.hours + xh) * 60)}</span>
         <span>Total <strong>{money(t.subtotal)}</strong></span><span>Balance after deposit <strong>{money(t.due)}</strong></span></p>}
-    </ActionForm>
+    </>
   );
 }
