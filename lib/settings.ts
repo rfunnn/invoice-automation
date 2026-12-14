@@ -47,7 +47,8 @@ export const settingsSchema = z.object({
   bankName: str(""),
   bankAccountName: str(""),
   bankAccountNo: str(""),
-  depositSen: int(15000, 0, 1_000_000),
+  /** File name of the payment QR. It has its own form, so saving the other settings never changes it. */
+  bankQr: str(""),
   ratePerKmSen: int(70, 0, 10_000),
   extraHourSen: int(20000, 0, 1_000_000),
   backdropSen: int(15000, 0, 1_000_000),

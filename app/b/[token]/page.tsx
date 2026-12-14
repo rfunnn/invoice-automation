@@ -51,7 +51,10 @@ export default async function BookingPage({ params }: { params: Promise<{ token:
           {s.bankAccountNo ? <>
             <dl className="facts"><dt>Amount</dt><dd>{money(b.depositSen)}</dd><dt>Bank</dt><dd>{s.bankName}</dd><dt>Account name</dt><dd>{s.bankAccountName}</dd></dl>
             <div className="acct"><span className="num">{s.bankAccountNo}</span><CopyButton text={s.bankAccountNo.replace(/\D/g, "")} label="Copy number" /></div>
-          </> : <p>Please message us on WhatsApp for our bank details.</p>}
+          </> : !s.bankQr && <p>Please message us on WhatsApp for our bank details.</p>}
+          {s.bankQr && <div className="pay-qr"><img className="qr" src={`/api/bank-qr?booking=${b.token}&v=${s.bankQr}`} alt={`DuitNow QR${s.bankAccountName && ` for ${s.bankAccountName}`}`} width={220} />
+            <p><strong>Or scan with your banking app</strong><br />Enter {money(b.depositSen)} as the amount.</p>
+            <p className="hint">On this phone? <a href={`/api/bank-qr?booking=${b.token}&v=${s.bankQr}`} download="istiadat-qr">Save the QR image</a>, then open it from your banking app.</p></div>}
         </div></section>
         <section><h2>Terms and conditions</h2><div className="tnc" tabIndex={0} role="region" aria-label="Terms and conditions"><Tnc text={`${s.bookingTnc}\n## Syarat invois\n${s.invoiceTnc}`} /></div></section>
         <section><h2>Upload your receipt</h2>

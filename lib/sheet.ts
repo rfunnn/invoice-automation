@@ -1,6 +1,6 @@
 // Reads the rows of the owner's hand-kept Sales tab. No database or network access, so everything here is easy to test.
 import type { Booking, Invoice } from "./db/schema";
-import { STATES, date, invoiceNo, isDate, parseMoney, time, totals, waNumber, type Addon } from "./domain";
+import { DEPOSIT_SEN, STATES, date, invoiceNo, isDate, parseMoney, time, totals, waNumber, type Addon } from "./domain";
 
 export type SheetRow = {
   no: number; name: string; phone: string; venue: string; state: string; issuedOn: string; eventDate: string; startMin: number; endMin: number;
@@ -123,7 +123,9 @@ export function readSales(cells: string[][], packs: Pack[], o: { today: string; 
       const [priceSen, discount, transport, deposit, totalSen] = (["price", "discount", "transport", "deposit", "total"] as const).map((k) => amount(get(k)));
       if (!priceSen || discount === null || transport === null || deposit === null || totalSen === null) return "One of the amounts is missing or unclear.";
       if (priceSen + discount + transport !== totalSen) return "The amount, discount and transport don't add up to the grand total.";
-      const depositSen = Math.abs(deposit);
+      const payment = get("payment").toUpperCase(), paid = payment === "FULL PAYMENT";
+      let depositSen = Math.abs(deposit);
+      if (!depositSen && payment === "DEPOSIT") { depositSen = DEPOSIT_SEN; warn("Marked DEPOSIT with no amount in the sheet, so RM150 is used."); }
       if (depositSen > totalSen) return "The deposit is more than the grand total.";
 
       let t = hours(get("time"));
@@ -147,7 +149,6 @@ export function readSales(cells: string[][], packs: Pack[], o: { today: string; 
         if (over) warn(`${p.name} is ${p.hours} hours but the time covers ${over + p.hours}.`);
       }
       if (transport < 0) warn("Transport is negative, so it's saved as part of the discount.");
-      const payment = get("payment").toUpperCase(), paid = payment === "FULL PAYMENT";
       if (payment && !paid && payment !== "DEPOSIT") return `The payment "${get("payment")}" is unclear.`;
       if (!depositSen && !paid) warn("No deposit amount in the sheet, so the full amount is owed.");
       if (!paid && eventDate < o.today) warn("The event has passed but the balance isn't marked as paid.");

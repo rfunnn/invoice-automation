@@ -36,7 +36,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return <AdminShell>
     <div className="head"><h1>Dashboard</h1><div className="actions"><CopyButton text={`${process.env.APP_URL}/book`} label="Copy client booking link" /><Link className="btn" href="/admin/new">Create invoice</Link></div></div>
-    {!s.bankAccountNo && <p className="msg warn">Clients can&apos;t see where to pay yet. <a href="/admin/settings">Add your bank details</a>.</p>}
+    {!s.bankAccountNo && !s.bankQr && <p className="msg warn">Clients can&apos;t see where to pay yet. <a href="/admin/settings">Add your bank details</a>.</p>}
     <section className="stack">
       <h2>All bookings to date</h2>
       <dl className="totals">

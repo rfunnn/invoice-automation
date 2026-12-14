@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { db, type Tx } from "./db";
 import { appSettings, bookings, boothSets, invoices, packages, payments, type Booking } from "./db/schema";
-import { HOLDING, LAST_END, addDays, addMonths, date, dayStatus, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type DayStatus, type Job } from "./domain";
+import { DEPOSIT_SEN, HOLDING, LAST_END, addDays, addMonths, date, dayStatus, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type DayStatus, type Job } from "./domain";
 import { UserError } from "./errors";
 import { calendarOn, deleteEvent, sheetOn, upsertEvent, writeSalesRow } from "./google";
 import { buildSnapshot } from "./invoice";
@@ -126,7 +126,7 @@ async function quoteIn(tx: Tx, id: string, q: Quote, approve: boolean) {
     // Keep the agreed price unless the package itself changes.
     priceSen: !approve && before.packageId === p.id ? before.priceSen : p.priceSen,
     addons, discountSen: q.discountSen, transportSen: q.transportSen,
-    depositSen: approve ? s.depositSen : before.depositSen,
+    depositSen: approve ? DEPOSIT_SEN : before.depositSen,
   };
   if (totals(price).due < 0) throw new UserError("The total is less than the deposit. Check the discount.");
   const setId = await reserve(tx, before, endMin, q.setId);

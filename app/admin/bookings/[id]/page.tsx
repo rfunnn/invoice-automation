@@ -10,7 +10,7 @@ import { requireAdmin } from "@/lib/auth";
 import { releaseExpired } from "@/lib/bookings";
 import { db } from "@/lib/db";
 import { bookings, boothSets, invoices, packages, payments } from "@/lib/db/schema";
-import { BACKDROPS, HOLDING, date, invoiceNo, money, time, today, totals, travelWarning, waLink, weekday } from "@/lib/domain";
+import { BACKDROPS, DEPOSIT_SEN, HOLDING, date, invoiceNo, money, time, today, totals, travelWarning, waLink, weekday } from "@/lib/domain";
 import { calendarLink, calendarOn } from "@/lib/google";
 import { holdText, messages } from "@/lib/messages";
 import { getSettings } from "@/lib/settings";
@@ -45,7 +45,7 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
     packages={pk.filter((x) => x.active || x.id === b.packageId).map(({ id, name, hours, priceSen }) => ({ id, name, hours, priceSen }))}
     sets={sets.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name, jobs: others.filter((o) => o.setId === x.id).map((o) => `${time(o.startMin)} to ${time(o.endMin!)}, ${o.venue}`) }))}
     mapsUrl={`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: "Cheng, Melaka", destination: `${b.venue}, ${b.state}`, travelmode: "driving" })}`}
-    rates={{ perKm: s.ratePerKmSen, hour: s.extraHourSen, backdrop: s.backdropSen, deposit: approving ? s.depositSen : b.depositSen }} b={forQuote} />;
+    rates={{ perKm: s.ratePerKmSen, hour: s.extraHourSen, backdrop: s.backdropSen, deposit: approving ? DEPOSIT_SEN : b.depositSen }} b={forQuote} />;
 
   return <>
     <div className="head"><div><h1>{b.name}</h1><p>{weekday(b.eventDate)}, {date(b.eventDate)}, {time(b.startMin)}{b.endMin ? ` to ${time(b.endMin)}` : ""}{b.setId ? `, ${sets.find((x) => x.id === b.setId)?.name}` : ""}</p></div><PaidPill b={b} full={paid || due <= 0} /></div>

@@ -50,6 +50,19 @@ describe("client calendar", () => {
   });
 });
 
+describe("uploads", () => {
+  it("accepts a QR image only, whatever the file is called", async () => {
+    const { saveQr, saveReceipt, removeUpload } = await import("@/lib/receipts"), os = await import("node:os"), fs = await import("node:fs/promises");
+    process.env.DATA_DIR = await fs.mkdtemp(os.tmpdir() + "/ist-");
+    try {
+      const jpg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "qr.jpg"), pdf = new File(["%PDF-1.4"], "qr.jpg");
+      const name = await saveQr(jpg); expect(name).toMatch(/\.jpg$/);
+      await expect(saveQr(pdf)).rejects.toThrow("JPG, PNG or WebP"); expect((await saveReceipt(pdf)).mime).toBe("application/pdf");
+      await removeUpload(name); await removeUpload(name);
+    } finally { await fs.rm(process.env.DATA_DIR, { recursive: true }); delete process.env.DATA_DIR; }
+  });
+});
+
 describe("bookings page", () => {
   it("splits sold bookings into deposit and full payment, and keeps the rest separate", async () => {
     const sold = async (o = {}, q = {}) => { const b = await make(o, q); await B.confirmDeposit(b.id, null); return b.id; };
@@ -71,6 +84,8 @@ describe("booking flow", () => {
   it("goes from enquiry to invoice with the right numbers", async () => {
     const b = await make({ state: "Selangor" }, { packageId: 3, transportSen: 8600, distanceKm: 154 });
     expect(b).toMatchObject({ status: "approved", priceSen: 89900, endMin: h(16), depositSen: 15000 });
+    await db().update(S.appSettings).set({ data: { depositSen: 99900 } }); // Left over from when this could be changed.
+    expect((await make({ eventDate: "2030-05-05" })).depositSen).toBe(15000);
     await B.submitReceipt(b.token, { file: "x.jpg", mime: "image/jpeg" });
     expect((await get(b.id)).tncText).toContain("non-refundable");
     const inv = await B.confirmDeposit(b.id, null);

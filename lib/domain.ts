@@ -61,6 +61,8 @@ export function waNumber(phone: string): string | null {
 }
 
 // ---------- money ----------
+/** Every booking takes the same deposit. Older bookings from the sheet keep the amount that was really paid. */
+export const DEPOSIT_SEN = 15000;
 type Priced = { priceSen: number; addons: Addon[]; discountSen: number; transportSen: number; depositSen: number };
 export function totals(b: Priced) {
   const subtotal = b.priceSen + b.addons.reduce((n, a) => n + a.sen, 0) - b.discountSen + b.transportSen;

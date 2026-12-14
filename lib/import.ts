@@ -13,7 +13,7 @@ export type ImportReport = { saved: boolean; added: number; addedSen: number; up
 
 /**
  * Copies the Sales tab into the app, matching rows by invoice number so running it again never makes duplicates.
- * For an invoice already here it only corrects the invoice date and marks the balance paid. Without save, it only reports.
+ * For an invoice already here it only corrects the invoice date, adds a missing deposit and marks the balance paid. Without save, it only reports.
  */
 export async function importSales(cells: string[][], save: boolean): Promise<ImportReport> {
   return db().transaction(async (tx) => {
@@ -41,6 +41,15 @@ export async function importSales(cells: string[][], save: boolean): Promise<Imp
       if (old.inv.issuedOn !== r.issuedOn) {
         notes.push("Invoice date corrected.");
         if (save) await tx.update(invoices).set({ issuedOn: r.issuedOn }).where(eq(invoices.id, old.inv.id));
+      }
+      // Rows first imported without a deposit amount.
+      if (!r.paid && r.depositSen && !old.b.depositSen && old.b.status === "confirmed" && !balance.has(old.b.id)) {
+        notes.push("Deposit recorded.");
+        if (save) {
+          await tx.update(bookings).set({ depositSen: r.depositSen }).where(eq(bookings.id, old.b.id));
+          await tx.update(invoices).set({ snapshot: { ...old.inv.snapshot, depositSen: r.depositSen } }).where(eq(invoices.id, old.inv.id));
+          await pay(old.b.id, "deposit", r.depositSen);
+        }
       }
       if (settle) {
         notes.push("Balance marked as paid.");

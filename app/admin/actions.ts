@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import * as B from "@/lib/bookings";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -12,6 +12,7 @@ import { attempt, detailsSchema, listPackages, parse, quoteSchema, type Result }
 import { readSalesTab, sheetOn } from "@/lib/google";
 import { importSales, type ImportReport } from "@/lib/import";
 import { parseCsv } from "@/lib/sheet";
+import { removeUpload, saveQr } from "@/lib/receipts";
 import { getSettings, settingsSchema } from "@/lib/settings";
 
 const str = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -75,19 +76,32 @@ export async function saveSettings(fd: FormData) {
   await requireAdmin();
   return attempt(async () => {
     const raw: Record<string, unknown> = Object.fromEntries(fd);
-    for (const k of ["depositSen", "ratePerKmSen", "extraHourSen", "backdropSen"]) {
+    for (const k of ["ratePerKmSen", "extraHourSen", "backdropSen"]) {
       const n = parseMoney(str(fd, k));
       if (n === null) throw new UserError("Amounts must look like 150 or 0.70.");
       raw[k] = n;
     }
     raw.gapMin = Math.round(Number(fd.get("gapHours")) * 60);
+    const now = await getSettings();
+    raw.bankQr = now.bankQr;
     const r = settingsSchema.safeParse(raw);
     if (!r.success) throw new UserError(`Please check this setting: ${r.error.issues[0].path.join(".")}.`);
-    const next = Number(str(fd, "nextInvoiceNo")), now = await getSettings();
+    const next = Number(str(fd, "nextInvoiceNo"));
     if (!Number.isInteger(next) || next < 1 || next > 9_999_999) throw new UserError("The next invoice number must be a whole number.");
     await db().update(appSettings).set({ data: r.data, ...(next !== now.nextInvoiceNo && { nextInvoiceNo: next }) }).where(eq(appSettings.id, 1));
     revalidatePath("/", "layout");
     return { ok: "Settings saved." };
+  });
+}
+/** Replaces the payment QR, or removes it when asked to. */
+export async function saveBankQr(fd: FormData) {
+  await requireAdmin();
+  return attempt(async () => {
+    const remove = fd.get("remove") === "yes", old = (await getSettings()).bankQr, bankQr = remove ? "" : await saveQr(fd.get("qr"));
+    await db().update(appSettings).set({ data: sql`${appSettings.data} || ${JSON.stringify({ bankQr })}::jsonb` }).where(eq(appSettings.id, 1));
+    if (old) await removeUpload(old);
+    revalidatePath("/", "layout");
+    return { ok: remove ? "QR removed." : "QR saved." };
   });
 }
 export async function savePackages(fd: FormData) {

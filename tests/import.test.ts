@@ -98,6 +98,15 @@ describe("importing", () => {
     expect((await outstanding()).count).toBe(0);
     expect((await db().select().from(S.invoices).where(eq(S.invoices.number, 1)))[0].issuedOn).toBe("2026-06-03");
   });
+  it("uses RM150 when a DEPOSIT row has no amount, and repairs rows imported without one", async () => {
+    expect(read({ deposit: "" }).good[0]).toMatchObject({ depositSen: 15000, warnings: [expect.stringContaining("RM150")] });
+    expect(read({ deposit: "-RM300.00" }).good[0].depositSen).toBe(30000);
+    await importSales(sheet(row({ pay: "", deposit: "" })), true);
+    expect(await outstanding()).toEqual({ count: 1, sen: 69900 });
+    expect((await importSales(sheet(row({ deposit: "" })), true)).updated[0].notes).toEqual(["Deposit recorded."]);
+    expect(await outstanding()).toEqual({ count: 1, sen: 54900 });
+    expect((await importSales(sheet(row({ deposit: "" })), true)).same).toBe(1);
+  });
   it("uses both sets, then refuses a third job at the same time", async () => {
     const r = await importSales(sheet(...[1, 2, 3].map((no) => row({ no, phone: `012000000${no}` }))), true);
     expect(r.added).toBe(2); expect(r.skipped[0].notes[0]).toContain("Every set");

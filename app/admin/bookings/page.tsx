@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoSelect } from "@/components/AutoSelect";
 import { BookingRows } from "@/components/BookingRows";
 import { requireAdmin } from "@/lib/auth";
 import { searchBookings } from "@/lib/bookings";
@@ -23,7 +24,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
       <form className="filters">
         <input type="search" name="q" defaultValue={term} placeholder="Name, venue, phone or invoice number" aria-label="Search bookings" />
         {show === "other" ? <input type="hidden" name="status" value="other" />
-          : <select key={show} name="status" defaultValue={show} aria-label="Payment status"><option value="">Any status</option><option value="deposit">Deposit</option><option value="full">Full payment</option></select>}
+          : <AutoSelect key={show} name="status" defaultValue={show} aria-label="Payment status"><option value="">Any status</option><option value="deposit">Deposit</option><option value="full">Full payment</option></AutoSelect>}
         <label>Event from<input type="date" name="from" defaultValue={from} /></label>
         <label>to<input type="date" name="to" defaultValue={to} /></label>
         <button className="btn secondary">Search</button>
