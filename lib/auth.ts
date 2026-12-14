@@ -8,7 +8,7 @@ const sha = (s: string) => createHash("sha256").update(s).digest();
 
 function secrets() {
   const { ADMIN_PASSWORD: pw, SESSION_SECRET: secret } = process.env;
-  if (!pw || pw.length < 10) throw new Error("ADMIN_PASSWORD must be set and at least 10 characters");
+  if (!pw) throw new Error("ADMIN_PASSWORD must be set");
   if (!secret || secret.length < 32) throw new Error("SESSION_SECRET must be set and at least 32 characters");
   // The password is part of the key, so changing it signs every device out.
   return { pw, key: sha(`${secret}:${pw}`) };
