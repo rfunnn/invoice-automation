@@ -23,13 +23,13 @@ docker compose up -d --build
 docker compose logs -f app
 ```
 
-The app listens on `127.0.0.1:3000`. If that port is taken, add `APP_PORT=3005` to `.env`. Point your web server at it:
+The app listens on `127.0.0.1:3005`. If that port is taken, add `APP_PORT=3006` to `.env`. Point your web server at it:
 
 **Caddy** (gets the HTTPS certificate by itself)
 
 ```
 book.yourdomain.com {
-    reverse_proxy 127.0.0.1:3000
+    reverse_proxy 127.0.0.1:3005
 }
 ```
 
@@ -40,7 +40,7 @@ server {
     server_name book.yourdomain.com;
     client_max_body_size 10m;
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://127.0.0.1:3005;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Host $host;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -100,7 +100,7 @@ Copy the new files over, then run `docker compose up -d --build`. Database chang
 ```sh
 npm install
 npm run db:up      # PostgreSQL in Docker, port 5440
-npm run dev        # http://localhost:3000, settings in .env.local
+npm run dev        # http://localhost:3005, settings in .env.local
 npm test
 ```
 
