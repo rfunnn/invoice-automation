@@ -12,8 +12,7 @@
     "db:up": "docker compose -f docker-compose.dev.yml up -d --wait"
   },
   "dependencies": {
-    "@fontsource-variable/bodoni-moda": "^5.3.1",
-    "@fontsource-variable/open-sans": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
     "@react-pdf/renderer": "^4.9.2",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.3.1",
