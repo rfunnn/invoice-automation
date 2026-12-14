@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/ActionForm";
 import { BookingForm } from "@/components/BookingForm";
-import { Pill } from "@/components/BookingRows";
+import { PaidPill } from "@/components/BookingRows";
 import { CopyButton } from "@/components/CopyButton";
 import { PriceTable } from "@/components/PriceTable";
 import { QuoteForm } from "@/components/QuoteForm";
@@ -48,7 +48,7 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
     rates={{ perKm: s.ratePerKmSen, hour: s.extraHourSen, backdrop: s.backdropSen, deposit: approving ? s.depositSen : b.depositSen }} b={forQuote} />;
 
   return <>
-    <div className="head"><div><h1>{b.name}</h1><p>{weekday(b.eventDate)}, {date(b.eventDate)}, {time(b.startMin)}{b.endMin ? ` to ${time(b.endMin)}` : ""}{b.setId ? `, ${sets.find((x) => x.id === b.setId)?.name}` : ""}</p></div><Pill status={b.status} /></div>
+    <div className="head"><div><h1>{b.name}</h1><p>{weekday(b.eventDate)}, {date(b.eventDate)}, {time(b.startMin)}{b.endMin ? ` to ${time(b.endMin)}` : ""}{b.setId ? `, ${sets.find((x) => x.id === b.setId)?.name}` : ""}</p></div><PaidPill b={b} full={paid || due <= 0} /></div>
     {warnings.map((w) => <p key={w} className="msg warn">{w}</p>)}
     {b.syncError && <div className="msg bad stack"><p>{b.syncError}</p>{b.status === "confirmed" && <ActionForm action={act.retryGoogle} submit="Try Google again" kind="secondary">{hid}</ActionForm>}</div>}
     <div className="cols">

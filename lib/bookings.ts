@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { db, type Tx } from "./db";
 import { appSettings, bookings, boothSets, invoices, packages, payments, type Booking } from "./db/schema";
 import { HOLDING, LAST_END, addDays, addMonths, date, dayStatus, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type DayStatus, type Job } from "./domain";
@@ -321,6 +321,27 @@ export async function completePast() {
 export async function upcoming(from = today(), to = addDays(from, 3650)) {
   return db().select().from(bookings).where(and(eq(bookings.status, "confirmed"), gte(bookings.eventDate, from), lte(bookings.eventDate, to)))
     .orderBy(asc(bookings.eventDate), asc(bookings.startMin));
+}
+/** True once the balance is paid, or when the deposit already covered everything. */
+const fullyPaid = sql<boolean>`(exists (select 1 from ${payments} p where p.booking_id = ${bookings.id} and p.kind = 'balance')
+  or ${bookings.priceSen} + (select coalesce(sum((a->>'sen')::int), 0) from jsonb_array_elements(${bookings.addons}) a) - ${bookings.discountSen} + ${bookings.transportSen} <= ${bookings.depositSen})`;
+const SOLD = ["confirmed", "completed"] as const;
+/**
+ * The bookings page. Every sold booking is either on deposit or fully paid. "other" lists the rest: requests, holds and cancellations,
+ * and `others` counts how many of those match the same search.
+ */
+export async function searchBookings({ term = "", from = "", to = "", show = "" }: { term?: string; from?: string; to?: string; show?: "" | "deposit" | "full" | "other" }) {
+  const like = `%${term.replace(/[%_\\]/g, "\\$&")}%`, no = Number(term.match(/^(?:inv-?)?0*(\d{1,6})$/i)?.[1]);
+  const match = and(from ? gte(bookings.eventDate, from) : undefined, to ? lte(bookings.eventDate, to) : undefined,
+    term ? or(ilike(bookings.name, like), ilike(bookings.venue, like), ilike(bookings.phone, like), no ? eq(invoices.number, no) : undefined) : undefined);
+  const sold = inArray(bookings.status, [...SOLD]), other = notInArray(bookings.status, [...SOLD]);
+  const [rows, [others]] = await Promise.all([
+    db().select({ b: bookings, no: invoices.number, full: fullyPaid }).from(bookings).leftJoin(invoices, eq(invoices.bookingId, bookings.id))
+      .where(and(match, show === "other" ? other : sold, show === "full" ? fullyPaid : show === "deposit" ? sql`not ${fullyPaid}` : undefined))
+      .orderBy(desc(bookings.eventDate)).limit(300),
+    db().select({ n: count() }).from(bookings).leftJoin(invoices, eq(invoices.bookingId, bookings.id)).where(and(match, other)),
+  ]);
+  return { rows, others: others.n };
 }
 /** Ids of bookings whose balance is paid. */
 export async function paidIds(ids: string[]) {

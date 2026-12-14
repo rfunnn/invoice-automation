@@ -60,6 +60,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     </section>
     {waiting.map((x) => <section key={x.title}><h2>{x.title}</h2><BookingRows rows={x.rows} empty="" {...props} /></section>)}
     <section><h2>Coming up</h2><BookingRows rows={next.slice(0, 10)} empty="No confirmed events yet." {...props} />
-      {next.length > 10 && <p style={{ marginTop: 12 }}><a href="/admin/bookings?status=confirmed">See all {next.length}</a></p>}</section>
+      {next.length > 10 && <p style={{ marginTop: 12 }}><a href={`/admin/bookings?from=${today()}`}>See all {next.length}</a></p>}</section>
   </AdminShell>;
 }

@@ -6,6 +6,11 @@ export const STATUS: Record<Booking["status"], [string, string]> = {
   completed: ["Completed", ""], expired: ["Hold ended", "bad"], cancelled: ["Cancelled", "bad"],
 };
 export function Pill({ status }: { status: Booking["status"] }) { return <span className={`pill ${STATUS[status][1]}`}>{STATUS[status][0]}</span>; }
+/** Sold bookings show only how much has been paid. Anything else shows where it has got to. */
+export function PaidPill({ b, full }: { b: Booking; full: boolean }) {
+  if (b.status !== "confirmed" && b.status !== "completed") return <Pill status={b.status} />;
+  return <span className={`pill ${full ? "good" : "warn"}`}>{full ? "Full payment" : "Deposit"}</span>;
+}
 export function BookingRows({ rows, paid, sets, empty, showStatus = true, invoices }: { rows: Booking[]; paid: Set<string>; sets: Map<number, string>; empty: string; showStatus?: boolean;
   /** Invoice numbers by booking id. Adds an invoice column. */
   invoices?: Map<string, number> }) {
@@ -16,7 +21,7 @@ export function BookingRows({ rows, paid, sets, empty, showStatus = true, invoic
       {invoices && <span className="inv num">{invoices.has(b.id) ? invoiceNo(invoices.get(b.id)!) : <small>No invoice</small>}</span>}
       <span className="who"><strong>{b.name}</strong>, {b.venue}<small>{time(b.startMin)}{b.endMin ? ` to ${time(b.endMin)}` : ""}{b.setId ? `, ${sets.get(b.setId)}` : ""}, {b.state}</small></span>
       <span className="flags">
-        {showStatus && <Pill status={b.status} />}
+        {showStatus && <PaidPill b={b} full={paid.has(b.id)} />}
         {b.status === "confirmed" && !paid.has(b.id) && totals(b).due > 0 && <span className="pill">{money(totals(b).due)} due</span>}
         {b.status === "confirmed" && !b.guestbookOrdered && <span className="pill warn">Guestbook not ordered</span>}
         {b.syncError && <span className="pill bad">Google problem</span>}

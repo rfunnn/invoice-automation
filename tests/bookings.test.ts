@@ -50,6 +50,23 @@ describe("client calendar", () => {
   });
 });
 
+describe("bookings page", () => {
+  it("splits sold bookings into deposit and full payment, and keeps the rest separate", async () => {
+    const sold = async (o = {}, q = {}) => { const b = await make(o, q); await B.confirmDeposit(b.id, null); return b.id; };
+    const onDeposit = await sold(), paid = await sold(), covered = await sold({ eventDate: "2030-07-01" }, { discountSen: 54900 });
+    await B.markBalancePaid(paid);
+    const gone = await sold({ eventDate: "2030-07-02" }); await B.cancelBooking(gone);
+    const ask = await B.createEnquiry(details(), false);
+    const ids = async (o = {}) => (await B.searchBookings(o)).rows.map((r) => r.b.id).sort();
+    expect(await ids()).toEqual([onDeposit, paid, covered].sort());
+    expect(await ids({ show: "deposit" })).toEqual([onDeposit]);
+    expect(await ids({ show: "full" })).toEqual([paid, covered].sort());
+    expect(await ids({ show: "other" })).toEqual([gone, ask.id].sort());
+    expect((await B.searchBookings({ from: "2030-07-01", to: "2030-07-31" }))).toMatchObject({ others: 1, rows: [{ no: 114, full: true }] });
+    expect(await ids({ term: "INV-00113" })).toEqual([paid]);
+  });
+});
+
 describe("booking flow", () => {
   it("goes from enquiry to invoice with the right numbers", async () => {
     const b = await make({ state: "Selangor" }, { packageId: 3, transportSen: 8600, distanceKm: 154 });
