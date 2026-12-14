@@ -89,15 +89,23 @@ export function freeSets(sets: number[], jobs: Job[], start: number, end: number
 
 export const MAX_HOURS = 12, FIRST_START = 8 * 60, LAST_END = 23 * 60; // T&C: service ends at 11pm.
 
+type Window = { start: number; end: number };
+/** The shifts clients can book online. An event has to start and end inside one of them. */
+export const SHIFTS = [{ key: "am", name: "AM", start: 10 * 60, end: 18 * 60 }, { key: "pm", name: "PM", start: 19 * 60, end: LAST_END }] as const;
+/** Any time the service runs, for bookings the owner arranges by chat. */
+const ALL_DAY: readonly Window[] = [{ start: FIRST_START, end: LAST_END }];
+
 /** Every start with room for at least this many hours, and the latest end a set is free for, in whole hours. */
-export function openSlots(sets: number[], jobs: Job[], hours: number, r: Rules) {
+export function openSlots(sets: number[], jobs: Job[], hours: number, r: Rules, windows: readonly Window[] = ALL_DAY) {
   const out: { start: number; latest: number }[] = [];
-  const free = (s: number, e: number) => e <= LAST_END && freeSets(sets, jobs, s, e, r).length > 0;
-  for (let start = FIRST_START; start + hours * 60 <= LAST_END; start += 30) {
-    let latest = start + hours * 60;
-    if (!free(start, latest)) continue;
-    while (latest - start < MAX_HOURS * 60 && free(start, latest + 60)) latest += 60;
-    out.push({ start, latest });
+  for (const w of windows) {
+    const free = (s: number, e: number) => e <= w.end && freeSets(sets, jobs, s, e, r).length > 0;
+    for (let start = w.start; start + hours * 60 <= w.end; start += 30) {
+      let latest = start + hours * 60;
+      if (!free(start, latest)) continue;
+      while (latest - start < MAX_HOURS * 60 && free(start, latest + 60)) latest += 60;
+      out.push({ start, latest });
+    }
   }
   return out;
 }
@@ -106,9 +114,9 @@ export const openStarts = (sets: number[], jobs: Job[], hours: number, r: Rules)
 /** How many months ahead clients can look in the calendar. */
 export const MONTHS_AHEAD = 24;
 export type DayStatus = "some" | "full";
-/** How busy a day is. With two sets, a day with a booking often still has room, so it's only full when nothing fits. */
+/** How busy a day is for clients. With two sets, a day with a booking often still has room, so it's only full when no shift fits. */
 export function dayStatus(sets: number[], jobs: Job[], hours: number, r: Rules): DayStatus | null {
-  if (!openSlots(sets, jobs, hours, r).length) return "full";
+  if (!openSlots(sets, jobs, hours, r, SHIFTS).length) return "full";
   return jobs.length ? "some" : null;
 }
 

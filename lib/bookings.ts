@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { db, type Tx } from "./db";
 import { appSettings, bookings, boothSets, invoices, packages, payments, type Booking } from "./db/schema";
-import { DEPOSIT_SEN, HOLDING, LAST_END, addDays, addMonths, date, dayStatus, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type DayStatus, type Job } from "./domain";
+import { DEPOSIT_SEN, HOLDING, LAST_END, SHIFTS, addDays, addMonths, date, dayStatus, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type DayStatus, type Job } from "./domain";
 import { UserError } from "./errors";
 import { calendarOn, deleteEvent, sheetOn, upsertEvent, writeSalesRow } from "./google";
 import { buildSnapshot } from "./invoice";
@@ -33,11 +33,11 @@ export async function jobsOn(x: Tx | ReturnType<typeof db>, day: string, exceptI
 export const activeSets = async (x: Tx | ReturnType<typeof db>) =>
   (await x.select({ id: boothSets.id }).from(boothSets).where(eq(boothSets.active, true)).orderBy(asc(boothSets.id))).map((r) => r.id);
 
-/** Times a client can still choose. Reveals nothing about other bookings. */
-export async function availableSlots(day: string, hours: number) {
+/** Times still free: inside the shifts for clients, or at any time for the owner. Reveals nothing about other bookings. */
+export async function availableSlots(day: string, hours: number, anyTime = false) {
   await releaseExpired();
   const [s, sets, jobs] = await Promise.all([getSettings(), activeSets(db()), jobsOn(db(), day)]);
-  return openSlots(sets, jobs, hours, s);
+  return openSlots(sets, jobs, hours, s, anyTime ? undefined : SHIFTS);
 }
 export const availableStarts = async (day: string, hours: number) => (await availableSlots(day, hours)).map((x) => x.start);
 
@@ -94,6 +94,8 @@ export async function createEnquiry(d: Details, fromClient: boolean) {
   if (fromClient) {
     if (d.eventDate < today()) throw new UserError("Please choose a date in the future.");
     if (!want) throw new UserError("Please choose an end time.");
+    if (!SHIFTS.some((s) => d.startMin >= s.start && d.endMin! <= s.end))
+      throw new UserError(`That time is not available. Please choose ${SHIFTS.map((s) => `${time(s.start)} to ${time(s.end)}`).join(" or ")}.`);
     if (!(await availableStarts(d.eventDate, want.hours)).includes(d.startMin))
       throw new UserError("Sorry, that time was just taken. Please choose another time.");
   }

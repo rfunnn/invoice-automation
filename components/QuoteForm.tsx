@@ -56,7 +56,7 @@ export function QuoteFields(p: Fields) {
     setOpen(null);
     if (!p.day || !length) return;
     const stop = new AbortController();
-    fetch(`/api/availability?date=${p.day}&hours=${length}`, { signal: stop.signal })
+    fetch(`/api/availability?date=${p.day}&hours=${length}&any=1`, { signal: stop.signal })
       .then((r) => (r.ok ? r.json() : null)).then((j) => setOpen(j?.starts ?? null)).catch(() => {});
     return () => stop.abort();
   }, [p.day, length]);

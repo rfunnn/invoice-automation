@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CATEGORIES, LAST_END, MAX_HOURS, STATES, money, planFor, time } from "@/lib/domain";
+import { CATEGORIES, LAST_END, MAX_HOURS, SHIFTS, STATES, money, planFor, time } from "@/lib/domain";
 import { parseWhatsAppForm } from "@/lib/parse";
 import type { Result } from "@/lib/forms";
 import { ActionForm } from "./ActionForm";
@@ -26,6 +26,7 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
   // The length is kept, not the end time, so moving the start moves the end with it.
   const [hours, setHours] = useState(initial && endMin && initial.startMin !== "" ? (endMin - initial.startMin) / 60 : 0);
   const [open, setOpen] = useState<{ starts: number[]; latest: number[] } | null>(null);
+  const [wantedShift, setWantedShift] = useState("");
   const [problem, setProblem] = useState("");
   const [deposit, setDeposit] = useState("");
   const [paste, setPaste] = useState("");
@@ -60,7 +61,12 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
     if (f.startMin !== undefined && f.endMin !== undefined) setHours((f.endMin - f.startMin) / 60);
   };
   // An existing start time outside the usual half-hour list must still be selectable.
-  const times = client ? open?.starts ?? [] : [...new Set([...ALL_TIMES, ...(v.startMin !== "" ? [v.startMin] : [])])].sort((a, b) => a - b);
+  const startsIn = (s: (typeof SHIFTS)[number]) => open?.starts.filter((t) => t >= s.start && t < s.end) ?? [];
+  // A shift chosen earlier is dropped when the new date has no room in it.
+  const shift = SHIFTS.find((s) => s.key === wantedShift && (!open || startsIn(s).length > 0));
+  const times = client ? (shift ? startsIn(shift) : []) : [...new Set([...ALL_TIMES, ...(v.startMin !== "" ? [v.startMin] : [])])].sort((a, b) => a - b);
+
+  const dateField = <label>Event date<input type="date" name="eventDate" required min={client ? today : undefined} value={v.eventDate} onChange={set("eventDate")} /></label>;
 
   return (
     <>
@@ -87,11 +93,20 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
           </fieldset>
         )}
         {client && <Calendar today={today} hours={shortest} value={v.eventDate} onPick={(eventDate) => setV((o) => ({ ...o, eventDate }))} />}
+        {client && <>{dateField}
+          <fieldset>
+            <legend>Shift</legend>
+            {SHIFTS.map((s) => { const full = !!open && !startsIn(s).length; return (
+              <label key={s.key} className="option">
+                <input type="radio" name="shift" value={s.key} required disabled={full} checked={shift?.key === s.key} onChange={() => { setWantedShift(s.key); setV((o) => ({ ...o, startMin: "" })); }} />
+                <span><strong>{s.name}</strong><small>{time(s.start)} to {time(s.end)}</small></span>{full && <b>Fully booked</b>}
+              </label>); })}
+          </fieldset></>}
         <div className="when">
-          <label>Event date<input type="date" name="eventDate" required min={client ? today : undefined} value={v.eventDate} onChange={set("eventDate")} /></label>
+          {!client && dateField}
           <label>Start time
-            <select name="startMin" required value={v.startMin} onChange={set("startMin")} disabled={client && !open?.starts.length}>
-              <option value="">{client && !v.eventDate ? "Choose a date first" : client && !open && !problem ? "Checking…" : "Choose a time"}</option>
+            <select name="startMin" required value={v.startMin} onChange={set("startMin")} disabled={client && !times.length}>
+              <option value="">{client && !v.eventDate ? "Choose a date first" : client && !open && !problem ? "Checking…" : client && !shift ? "Choose a shift first" : "Choose a time"}</option>
               {times.map((t) => <option key={t} value={t}>{time(t)}</option>)}
             </select>
           </label>
@@ -103,7 +118,7 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
           </label>}
         </div>
         {fixedHours && start !== null && hours > 0 && <p className="hint">Ends at {time(start + hours * 60)}. To change the hours, use &ldquo;Change price, package or set&rdquo;.</p>}
-        {tooLong && !fixedHours && <p className="msg warn" role="status">{hours} hours won&apos;t fit from {time(start!)}. Choose an earlier start or a shorter time.</p>}
+        {tooLong && !fixedHours && <p className="msg warn" role="status">{hours} hours won&apos;t fit from {time(start!)}. {client ? "Choose an earlier start, a shorter time or the other shift." : "Choose an earlier start or a shorter time."}</p>}
         {client && start === null && hours > 0 && <p className="hint">The end time follows your package. You can change it after choosing a start.</p>}
         {client && plan && ends.includes(hours) && <p className="total" role="status"><span>{time(start!)} to {time(start! + hours * 60)}, {hours} hours</span>
           <span>{plan.pack.name}{plan.extraHours > 0 && ` + ${plan.extraHours} extra hour${plan.extraHours > 1 ? "s" : ""}`} <strong>{money(plan.pack.priceSen + plan.extraHours * hourSen)}</strong></span></p>}

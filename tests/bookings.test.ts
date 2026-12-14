@@ -134,8 +134,14 @@ describe("double bookings", () => {
   it("hides full times from clients and refuses them", async () => {
     await make(); await make();
     const open = await B.availableStarts(DAY, 2);
-    expect(open).not.toContain(h(12)); expect(open).toContain(h(18));
+    expect(open).not.toContain(h(12)); expect(open).toContain(h(19));
     await expect(B.createEnquiry(details({ endMin: h(14) }), true)).rejects.toThrow("just taken");
+  });
+  it("refuses client times outside the shifts but lets the owner use them", async () => {
+    for (const [s, e] of [[8, 10], [17, 20], [18, 21]]) await expect(B.createEnquiry(details({ startMin: h(s), endMin: h(e) }), true)).rejects.toThrow("not available");
+    expect((await B.createEnquiry(details({ startMin: h(19), endMin: h(23) }), true)).status).toBe("enquiry");
+    expect((await B.availableSlots(DAY, 3, true)).map((x) => x.start)).toContain(h(18));
+    expect((await make({ startMin: h(18) })).status).toBe("approved");
   });
   it("takes the package and extra hours from the client's start and end time", async () => {
     const b = await B.createEnquiry(details({ startMin: h(12), endMin: h(17) }), true);

@@ -170,3 +170,4 @@ label.agree{display:flex;gap:12px;align-items:flex-start;font-weight:400}
 .more{margin-top:14px}
 .qr{display:block;width:220px;max-width:100%;height:auto;padding:12px;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
 .pay-qr{display:grid;gap:10px;justify-items:center;text-align:center;border-top:1px solid var(--line);padding-top:18px}
+.option:has(:disabled){background:var(--tint);color:var(--soft);cursor:default}.option:has(:disabled):hover{border-color:var(--line)}
