@@ -13,7 +13,7 @@ function axisTop(max: number) {
   return [1, 2, 4, 6, 8, 10].map((n) => n * unit).find((n) => n >= max)!;
 }
 
-/** One bar per month. Choosing a month shows its figures above. */
+/** One bar per month. Choosing a month shows its figures below. */
 export function SalesChart({ months, selected }: { months: MonthSales[]; selected: string }) {
   const top = axisTop(Math.max(...months.map((m) => m.sen)));
   return <>

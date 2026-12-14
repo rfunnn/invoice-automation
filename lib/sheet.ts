@@ -163,7 +163,7 @@ export function readSales(cells: string[][], packs: Pack[], o: { today: string; 
     const x = read();
     if (typeof x === "string") bad.push({ no, name, problem: x }); else good.push(x);
   }
-  // Invoices are numbered in order, so a date far from its neighbours' is probably a typing slip. It decides which month the sale counts in.
+  // Invoices are numbered in order, so a date far from its neighbours' is probably a typing slip.
   const days = good.map((g) => Date.parse(g.issuedOn) / 86_400_000);
   good.forEach((g, i) => {
     const near = days.filter((_, j) => j !== i && Math.abs(j - i) <= 8).sort((a, b) => a - b);

@@ -39,6 +39,11 @@ export function addDays(iso: string, n: number) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+/** "2026-12" and 1 to "2027-01". */
+export function addMonths(month: string, n: number) {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+}
 export function isDate(s: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(s + "T00:00:00Z");
@@ -95,6 +100,15 @@ export function openSlots(sets: number[], jobs: Job[], hours: number, r: Rules) 
   return out;
 }
 export const openStarts = (sets: number[], jobs: Job[], hours: number, r: Rules) => openSlots(sets, jobs, hours, r).map((x) => x.start);
+
+/** How many months ahead clients can look in the calendar. */
+export const MONTHS_AHEAD = 24;
+export type DayStatus = "some" | "full";
+/** How busy a day is. With two sets, a day with a booking often still has room, so it's only full when nothing fits. */
+export function dayStatus(sets: number[], jobs: Job[], hours: number, r: Rules): DayStatus | null {
+  if (!openSlots(sets, jobs, hours, r).length) return "full";
+  return jobs.length ? "some" : null;
+}
 
 /** The longest package that fits the hours wanted, plus extra hours for the rest. Undefined when it's shorter than every package. */
 export function planFor<P extends { hours: number }>(packs: P[], hours: number) {

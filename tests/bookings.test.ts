@@ -30,6 +30,26 @@ beforeEach(async () => {
 });
 afterAll(() => db().$client.end());
 
+describe("client calendar", () => {
+  it("shows a day as partly booked until nothing fits, and frees it after a cancellation", async () => {
+    const rest = () => B.monthStatus("2030-05", 2);
+    expect(await rest()).toEqual({});
+    const b = await make({ startMin: h(12) }, { packageId: 3 });
+    await make({ eventDate: "2030-06-01" });
+    expect(await rest()).toEqual({ [DAY]: "some" });
+    await make({ startMin: h(12) }, { packageId: 3 });
+    expect((await rest())[DAY]).toBe("some"); // The evening is still open.
+    for (let i = 0; i < 2; i++) await make({ startMin: h(18) }, { packageId: 3 });
+    expect(await rest()).toEqual({ [DAY]: "full" });
+    await B.cancelBooking(b.id);
+    expect((await rest())[DAY]).toBe("some");
+  });
+  it("ignores enquiries, which don't hold a date", async () => {
+    await B.createEnquiry(details(), false);
+    expect(await B.monthStatus("2030-05", 2)).toEqual({});
+  });
+});
+
 describe("booking flow", () => {
   it("goes from enquiry to invoice with the right numbers", async () => {
     const b = await make({ state: "Selangor" }, { packageId: 3, transportSen: 8600, distanceKm: 154 });
@@ -151,13 +171,13 @@ describe("create invoice in one step", () => {
 });
 
 describe("sales", () => {
-  it("adds up by invoice month and leaves out cancelled bookings", async () => {
+  it("adds up by event month, whatever the invoice date, and leaves out cancelled bookings", async () => {
     const { yearSales, outstanding } = await import("@/lib/sales");
     const sell = async (day: string, issuedOn: string, q = {}) => B.confirmDeposit((await make({ eventDate: day }, q)).id, null, issuedOn);
-    await sell("2030-01-01", "2026-11-30"); await sell("2030-01-02", "2026-12-01", { packageId: 1, transportSen: 8600 });
-    const gone = await sell("2030-01-03", "2026-12-02"); await B.cancelBooking(gone.bookingId);
-    await sell("2030-01-04", "2025-12-31");
-    const y = await yearSales(2026);
+    await sell("2030-11-30", "2026-01-05"); await sell("2030-12-01", "2026-12-01", { packageId: 1, transportSen: 8600 });
+    const gone = await sell("2030-12-03", "2026-12-02"); await B.cancelBooking(gone.bookingId);
+    await sell("2031-01-04", "2026-12-31");
+    const y = await yearSales(2030);
     expect(y[10]).toMatchObject({ count: 1, sen: 69900 }); expect(y[11]).toMatchObject({ count: 1, sen: 68500 });
     expect(y[11].packages.get("Seri")).toEqual({ count: 1, sen: 68500 });
     expect(await outstanding()).toEqual({ count: 3, sen: 54900 + 53500 + 54900 });

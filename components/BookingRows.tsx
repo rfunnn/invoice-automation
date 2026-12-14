@@ -1,16 +1,19 @@
 import Link from "next/link";
 import type { Booking } from "@/lib/db/schema";
-import { date, money, time, totals, weekday } from "@/lib/domain";
+import { date, invoiceNo, money, time, totals, weekday } from "@/lib/domain";
 export const STATUS: Record<Booking["status"], [string, string]> = {
   enquiry: ["New enquiry", "warn"], approved: ["Waiting for deposit", ""], receipt_uploaded: ["Check receipt", "warn"], confirmed: ["Confirmed", "good"],
   completed: ["Completed", ""], expired: ["Hold ended", "bad"], cancelled: ["Cancelled", "bad"],
 };
 export function Pill({ status }: { status: Booking["status"] }) { return <span className={`pill ${STATUS[status][1]}`}>{STATUS[status][0]}</span>; }
-export function BookingRows({ rows, paid, sets, empty, showStatus = true }: { rows: Booking[]; paid: Set<string>; sets: Map<number, string>; empty: string; showStatus?: boolean }) {
+export function BookingRows({ rows, paid, sets, empty, showStatus = true, invoices }: { rows: Booking[]; paid: Set<string>; sets: Map<number, string>; empty: string; showStatus?: boolean;
+  /** Invoice numbers by booking id. Adds an invoice column. */
+  invoices?: Map<string, number> }) {
   if (!rows.length) return <p className="hint" style={{ marginTop: 8 }}>{empty}</p>;
-  return <ul className="rows">{rows.map((b) => (
+  return <ul className={invoices ? "rows with-inv" : "rows"}>{rows.map((b) => (
     <li key={b.id}><Link href={`/admin/bookings/${b.id}`}>
       <span className="num"><strong>{date(b.eventDate)}</strong><br /><small>{weekday(b.eventDate)}</small></span>
+      {invoices && <span className="inv num">{invoices.has(b.id) ? invoiceNo(invoices.get(b.id)!) : <small>No invoice</small>}</span>}
       <span className="who"><strong>{b.name}</strong>, {b.venue}<small>{time(b.startMin)}{b.endMin ? ` to ${time(b.endMin)}` : ""}{b.setId ? `, ${sets.get(b.setId)}` : ""}, {b.state}</small></span>
       <span className="flags">
         {showStatus && <Pill status={b.status} />}

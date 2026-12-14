@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { db, type Tx } from "./db";
 import { appSettings, bookings, boothSets, invoices, packages, payments, type Booking } from "./db/schema";
-import { HOLDING, LAST_END, addDays, date, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type Job } from "./domain";
+import { HOLDING, LAST_END, addDays, addMonths, date, dayStatus, freeSets, invoiceNo, isSetFree, openSlots, planFor, time, today, totals, type Addon, type DayStatus, type Job } from "./domain";
 import { UserError } from "./errors";
 import { calendarOn, deleteEvent, sheetOn, upsertEvent, writeSalesRow } from "./google";
 import { buildSnapshot } from "./invoice";
@@ -40,6 +40,21 @@ export async function availableSlots(day: string, hours: number) {
   return openSlots(sets, jobs, hours, s);
 }
 export const availableStarts = async (day: string, hours: number) => (await availableSlots(day, hours)).map((x) => x.start);
+
+/** The days of a month that are partly or fully booked, for the client calendar. Only the status leaves the server. */
+export async function monthStatus(month: string, hours: number) {
+  await releaseExpired();
+  const first = `${month}-01`, last = addDays(`${addMonths(month, 1)}-01`, -1);
+  const [s, sets, rows] = await Promise.all([getSettings(), activeSets(db()),
+    db().select({ day: bookings.eventDate, setId: bookings.setId, startMin: bookings.startMin, endMin: bookings.endMin }).from(bookings)
+      .where(and(gte(bookings.eventDate, first), lte(bookings.eventDate, last), holding))]);
+  const out: Record<string, DayStatus> = {};
+  for (let day = first; day <= last; day = addDays(day, 1)) {
+    const status = dayStatus(sets, rows.filter((r) => r.day === day) as Job[], hours, s);
+    if (status) out[day] = status;
+  }
+  return out;
+}
 
 /** Picks or checks a set. Callers must hold the day lock so two approvals can't race. */
 async function reserve(tx: Tx, b: { id: string; eventDate: string; startMin: number }, endMin: number, wanted: number | null) {

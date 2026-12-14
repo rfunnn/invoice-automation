@@ -4,6 +4,7 @@ import { CATEGORIES, LAST_END, MAX_HOURS, STATES, money, planFor, time } from "@
 import { parseWhatsAppForm } from "@/lib/parse";
 import type { Result } from "@/lib/forms";
 import { ActionForm } from "./ActionForm";
+import { Calendar } from "./Calendar";
 import { QuoteFields, transportCheck } from "./QuoteForm";
 
 type Values = { name: string; phone: string; category: string; venue: string; state: string; eventDate: string; startMin: number | ""; setting: string; notes: string };
@@ -85,6 +86,7 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
             ))}
           </fieldset>
         )}
+        {client && <Calendar today={today} hours={shortest} value={v.eventDate} onPick={(eventDate) => setV((o) => ({ ...o, eventDate }))} />}
         <div className="when">
           <label>Event date<input type="date" name="eventDate" required min={client ? today : undefined} value={v.eventDate} onChange={set("eventDate")} /></label>
           <label>Start time

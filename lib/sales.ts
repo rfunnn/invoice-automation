@@ -6,14 +6,14 @@ import { totals } from "./domain";
 
 export type MonthSales = { month: string; count: number; sen: number; packages: Map<string, { count: number; sen: number }> };
 
-/** Sales by the month the invoice was issued. Cancelled bookings don't count. */
+/** Sales by the month of the event, not the invoice. Cancelled bookings don't count. */
 export async function yearSales(year: number): Promise<MonthSales[]> {
   const months: MonthSales[] = Array.from({ length: 12 }, (_, i) => ({ month: `${year}-${String(i + 1).padStart(2, "0")}`, count: 0, sen: 0, packages: new Map() }));
-  const rows = await db().select({ b: bookings, issuedOn: invoices.issuedOn, snapshot: invoices.snapshot }).from(invoices)
+  const rows = await db().select({ b: bookings, snapshot: invoices.snapshot }).from(invoices)
     .innerJoin(bookings, eq(bookings.id, invoices.bookingId))
-    .where(and(between(invoices.issuedOn, `${year}-01-01`, `${year}-12-31`), inArray(bookings.status, ["confirmed", "completed"])));
+    .where(and(between(bookings.eventDate, `${year}-01-01`, `${year}-12-31`), inArray(bookings.status, ["confirmed", "completed"])));
   for (const r of rows) {
-    const m = months[Number(r.issuedOn.slice(5, 7)) - 1], sen = totals(r.b).subtotal, name = r.snapshot.packageName;
+    const m = months[Number(r.b.eventDate.slice(5, 7)) - 1], sen = totals(r.b).subtotal, name = r.snapshot.packageName;
     const p = m.packages.get(name) ?? { count: 0, sen: 0 };
     m.packages.set(name, { count: p.count + 1, sen: p.sen + sen });
     m.count++; m.sen += sen;

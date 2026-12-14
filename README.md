@@ -53,7 +53,7 @@ server {
 
 1. Sign in at `/login`.
 2. In **Settings**, add your bank details and check the next invoice number and the transport rate.
-3. Bring in your existing bookings: open **Customers > Import from Google Sheet** and choose the Sales tab downloaded as CSV. You see a preview first. Or add them one by one, or the form will offer clients dates that are taken. Use **Create invoice**, open **This booking already has an invoice**, and enter its number and date so sales land in the right month.
+3. Bring in your existing bookings: open **Customers > Import from Google Sheet** and choose the Sales tab downloaded as CSV. You see a preview first. Or add them one by one, or the form will offer clients dates that are taken. Use **Create invoice**, open **This booking already has an invoice**, and enter its number and date.
 4. If you want clients to fill in the form themselves, add `https://book.yourdomain.com/book` to your WhatsApp greeting.
 
 ## Telegram alerts (free, optional)

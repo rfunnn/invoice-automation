@@ -80,7 +80,8 @@ describe("importing", () => {
   });
   it("feeds the dashboard and customers, and is safe to repeat", async () => {
     expect((await importSales(sheet(...rows()), true)).added).toBe(3);
-    expect((await yearSales(2026))[4]).toMatchObject({ count: 3, sen: 209700 });
+    expect((await yearSales(2026))[4]).toMatchObject({ count: 1, sen: 69900 });
+    expect((await yearSales(2099))[4]).toMatchObject({ count: 2, sen: 139800 });
     expect(await outstanding()).toEqual({ count: 2, sen: 109800 });
     expect(await totalRevenue()).toEqual({ count: 3, sen: 209700 });
     const people = await listCustomers();
