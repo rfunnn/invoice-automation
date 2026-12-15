@@ -6,6 +6,7 @@ import { DEPOSIT_SEN, HOLDING, LAST_END, SHIFTS, addDays, addMonths, date, daySt
 import { UserError } from "./errors";
 import { calendarOn, deleteEvent, sheetOn, upsertEvent, writeSalesRow } from "./google";
 import { buildSnapshot } from "./invoice";
+import { removeUpload } from "./receipts";
 import { getSettings } from "./settings";
 import { notify } from "./telegram";
 
@@ -115,7 +116,7 @@ export async function saveQuote(id: string, q: Quote, approve: boolean) {
 async function quoteIn(tx: Tx, id: string, q: Quote, approve: boolean) {
   const before = await lockBooking(tx, id);
   await lockDay(tx, before.eventDate);
-  if (approve ? !["enquiry", "expired"].includes(before.status) : !["approved", "receipt_uploaded", "confirmed"].includes(before.status))
+  if (approve ? !["enquiry", "expired"].includes(before.status) : !["approved", "receipt_uploaded", "confirmed", "completed", "cancelled"].includes(before.status))
     throw new UserError("This booking has already moved on. Refresh the page to see its current status.");
   const s = await getSettings(tx), p = await getPackage(tx, q.packageId);
   const endMin = before.startMin + (p.hours + q.extraHours) * 60;
@@ -131,7 +132,8 @@ async function quoteIn(tx: Tx, id: string, q: Quote, approve: boolean) {
     depositSen: approve ? DEPOSIT_SEN : before.depositSen,
   };
   if (totals(price).due < 0) throw new UserError("The total is less than the deposit. Check the discount.");
-  const setId = await reserve(tx, before, endMin, q.setId);
+  // A cancelled booking can still have its invoice corrected, but it doesn't take a set back.
+  const setId = before.status === "cancelled" ? null : await reserve(tx, before, endMin, q.setId);
   const [b] = await tx.update(bookings).set({
     ...price, packageId: p.id, extraHours: q.extraHours, endMin, setId, discountNote: q.discountNote, distanceKm: q.distanceKm,
     ...(approve && { status: "approved" as const, holdExpiresAt: new Date(Date.now() + s.holdHours * 3_600_000) }),
@@ -166,7 +168,6 @@ export async function updateDetails(id: string, d: Omit<Details, "packageId">) {
   const want = await wanted(d);
   const result = await db().transaction(async (tx) => {
     const before = await lockBooking(tx, id);
-    if (["cancelled", "completed"].includes(before.status)) throw new UserError("This booking is closed and can't be changed.");
     await lockDay(tx, d.eventDate);
     let place = {};
     if (before.setId && before.endMin && (HOLDING as readonly string[]).includes(before.status)) {
@@ -175,7 +176,9 @@ export async function updateDetails(id: string, d: Omit<Details, "packageId">) {
       const s = await getSettings(tx), jobs = await jobsOn(tx, d.eventDate, id);
       const keep = isSetFree(before.setId, jobs, d.startMin, endMin, s) ? before.setId : null;
       place = { endMin, setId: await reserve(tx, { id, eventDate: d.eventDate, startMin: d.startMin }, endMin, keep) };
-    } else place = { endMin: d.endMin ?? null, ...(want && { packageId: want.packageId, extraHours: want.extraHours }) };
+    } else if (!d.endMin && before.endMin && !["enquiry", "expired"].includes(before.status))
+      place = { endMin: d.startMin + (before.endMin - before.startMin) }; // The hours are priced, so the end moves with the start.
+    else place = { endMin: d.endMin ?? null, ...(want && { packageId: want.packageId, extraHours: want.extraHours }) };
     const [b] = await tx.update(bookings).set({
       name: d.name, phone: d.phone, category: d.category, venue: d.venue, state: d.state, eventDate: d.eventDate,
       startMin: d.startMin, setting: d.setting, notes: d.notes, ...place,
@@ -310,6 +313,33 @@ export async function cancelBooking(id: string) {
     try { await deleteEvent(b); await db().update(bookings).set({ calendarSyncedAt: null, syncError: null }).where(eq(bookings.id, id)); }
     catch (e) { await db().update(bookings).set({ syncError: `Event not removed. ${(e as Error).message}` }).where(eq(bookings.id, id)); }
   }
+}
+
+/** Changes the number or date printed on an invoice. A number can only belong to one invoice. */
+export async function editInvoice(id: string, number: number, issuedOn: string) {
+  await db().transaction(async (tx) => {
+    await lockBooking(tx, id);
+    const [inv] = await tx.select().from(invoices).where(eq(invoices.bookingId, id));
+    if (!inv) throw new UserError("This booking has no invoice.");
+    const [used] = await tx.select({ id: invoices.id }).from(invoices).where(and(eq(invoices.number, number), ne(invoices.id, inv.id)));
+    if (used) throw new UserError(`${invoiceNo(number)} is already used by another booking.`);
+    await tx.update(invoices).set({ number, issuedOn }).where(eq(invoices.id, inv.id));
+  });
+}
+
+/** Removes a booking for good, with its invoice, payments and receipts. Its invoice number is not given out again. */
+export async function deleteBooking(id: string) {
+  const { b, files } = await db().transaction(async (tx) => {
+    const b = await lockBooking(tx, id);
+    const pays = await tx.select({ file: payments.receiptFile }).from(payments).where(eq(payments.bookingId, id));
+    await tx.delete(payments).where(eq(payments.bookingId, id));
+    await tx.delete(invoices).where(eq(invoices.bookingId, id));
+    await tx.delete(bookings).where(eq(bookings.id, id));
+    return { b, files: pays.map((p) => p.file).filter((f): f is string => !!f) };
+  });
+  // The booking is already gone, so a leftover file or calendar event is only tidied up, never an error.
+  await Promise.all(files.map((f) => removeUpload(f).catch(() => {})));
+  if (b.calendarSyncedAt && calendarOn()) await deleteEvent(b).catch(() => {});
 }
 
 export async function saveExtras(id: string, x: Pick<Booking, "backdrop" | "template" | "guestbookDesign" | "guestbookOrdered">) {

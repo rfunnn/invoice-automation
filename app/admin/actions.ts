@@ -63,6 +63,20 @@ export async function receiptNotOk(fd: FormData) { return onBooking(fd, B.reject
 export async function balancePaid(fd: FormData) { return onBooking(fd, B.markBalancePaid); }
 export async function balanceUndo(fd: FormData) { return onBooking(fd, B.undoBalancePaid); }
 export async function cancel(fd: FormData) { return onBooking(fd, B.cancelBooking); }
+export async function editInvoice(fd: FormData) {
+  return onBooking(fd, async (id) => {
+    const no = str(fd, "number").match(/^(?:inv-?)?0*([1-9]\d{0,6})$/i)?.[1], issuedOn = str(fd, "issuedOn");
+    if (!no) throw new UserError("Enter the invoice number like INV-00113.");
+    if (!isDate(issuedOn)) throw new UserError("Choose the invoice date.");
+    await B.editInvoice(id, Number(no), issuedOn);
+    return { ok: "Invoice saved." };
+  });
+}
+export async function deleteBooking(fd: FormData) {
+  const r = await onBooking(fd, async (id) => { await B.deleteBooking(id); });
+  if (r?.error) return r;
+  redirect("/admin/bookings");
+}
 export async function retryGoogle(fd: FormData) { return onBooking(fd, B.syncGoogle); }
 export async function saveExtras(fd: FormData) {
   return onBooking(fd, async (id) => {

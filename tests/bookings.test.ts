@@ -137,6 +137,39 @@ describe("booking flow", () => {
   });
 });
 
+describe("editing and deleting invoices", () => {
+  it("edits a cancelled or completed booking's invoice without taking a set", async () => {
+    const b = await make(); await B.confirmDeposit(b.id, null); await B.cancelBooking(b.id);
+    await B.updateDetails(b.id, details({ name: "Aina Sofea", startMin: h(13), endMin: null }));
+    await B.saveQuote(b.id, quote({ packageId: 3, discountSen: 5000 }), false);
+    expect(await get(b.id)).toMatchObject({ status: "cancelled", setId: null, startMin: h(13), endMin: h(17), packageId: 3 });
+    const [inv] = await db().select().from(S.invoices);
+    expect(inv.snapshot).toMatchObject({ client: { name: "Aina Sofea" }, packageName: "Mahligai", discountSen: 5000, time: "1PM TILL 5PM" });
+
+    const c = await make({ eventDate: "2020-01-01" }); await B.confirmDeposit(c.id, null); await B.markBalancePaid(c.id); await B.completePast();
+    await B.updateDetails(c.id, details({ eventDate: "2020-01-01", venue: "Dewan Baru", endMin: null }));
+    expect(await get(c.id)).toMatchObject({ status: "completed", venue: "Dewan Baru", endMin: h(15) });
+  });
+  it("changes the invoice number and date, but never to a number in use", async () => {
+    const a = await make(), b = await make({ eventDate: "2030-06-01" });
+    await B.confirmDeposit(a.id, null); await B.confirmDeposit(b.id, null);
+    await B.editInvoice(a.id, 200, "2026-01-02");
+    expect((await db().select().from(S.invoices).where(eq(S.invoices.bookingId, a.id)))[0]).toMatchObject({ number: 200, issuedOn: "2026-01-02" });
+    await expect(B.editInvoice(b.id, 200, "2026-01-02")).rejects.toThrow("already used");
+    await B.editInvoice(a.id, 200, "2026-01-03"); // Keeping its own number is fine.
+  });
+  it("deletes a booking with its invoice and payments, and frees the set", async () => {
+    const a = await make(); await B.submitReceipt(a.token, { file: "gone.jpg", mime: "image/jpeg" }); await B.confirmDeposit(a.id, null);
+    await make();
+    await B.deleteBooking(a.id);
+    expect(await get(a.id)).toBeUndefined();
+    expect(await db().select().from(S.invoices)).toHaveLength(0);
+    expect(await db().select().from(S.payments)).toHaveLength(0);
+    expect((await make()).setId).toBe(a.setId);
+    expect((await B.confirmDeposit((await make({ eventDate: "2030-06-01" })).id, null)).number).toBe(113); // 112 isn't reused.
+  });
+});
+
 describe("double bookings", () => {
   it("lets only two of five simultaneous approvals through", async () => {
     const es = await Promise.all(Array.from({ length: 5 }, () => B.createEnquiry(details(), false)));

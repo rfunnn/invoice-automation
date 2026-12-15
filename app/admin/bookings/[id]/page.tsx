@@ -76,7 +76,7 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
             {!calendarOn() && <a className="btn secondary" href={calendarLink(b)} target="_blank" rel="noreferrer">Add to Google Calendar</a>}</div>
           {calendarOn() && b.calendarSyncedAt && <p className="hint">Added to Google Calendar.</p>}
           <details><summary>Send a reminder</summary><Send text={m.reminder} phone={b.phone} label="Send reminder" /></details></section>}
-        {b.status === "completed" && inv && <section className="card"><h2>{invoiceNo(inv.number)}</h2><a className="btn secondary" href={`/i/${inv.token}`} target="_blank">Open PDF</a></section>}
+        {closed && inv && <section className="card"><h2>{invoiceNo(inv.number)}{b.status === "cancelled" && " (cancelled)"}</h2><a className="btn secondary" href={`/i/${inv.token}`} target="_blank">Open PDF</a></section>}
 
         {!approving && b.status !== "cancelled" && <section className="card"><h2>Setup and guestbook</h2>
           <ActionForm className="form" action={act.saveExtras} submit="Save setup" kind="secondary">{hid}
@@ -84,9 +84,13 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
               <label>Photostrip template<input name="template" maxLength={200} defaultValue={b.template} /></label></div>
             <label>Guestbook design<input name="guestbookDesign" maxLength={200} defaultValue={b.guestbookDesign} /></label>
             <label className="check"><input type="checkbox" name="guestbookOrdered" defaultChecked={b.guestbookOrdered} /> Guestbook ordered</label></ActionForm></section>}
-        {live && <details className="card"><summary>Change price, package or set</summary>{quote}</details>}
-        {!closed && <details className="card"><summary>Edit client and event</summary><BookingForm key={`${b.eventDate}-${b.startMin}-${b.endMin}`} mode="edit" endMin={b.endMin} fixedHours={!approving} id={id} action={act.saveDetails} today={today()} packages={pk.filter((x) => x.active).map(({ id, name, hours, priceSen }) => ({ id, name, hours, priceSen }))}
-          initial={{ name: b.name, phone: b.phone, category: b.category, venue: b.venue, state: b.state, eventDate: b.eventDate, startMin: b.startMin, setting: b.setting, notes: b.notes }} /></details>}
+        {(live || (closed && inv)) && <details className="card"><summary>Change price, package or set</summary>{quote}</details>}
+        {inv && <details className="card"><summary>Change invoice number or date</summary>
+          <ActionForm key={`${inv.number}-${inv.issuedOn}`} className="form" action={act.editInvoice} submit="Save invoice" kind="secondary">{hid}
+            <div className="grid2"><label>Invoice number<input name="number" required defaultValue={invoiceNo(inv.number)} /></label>
+              <label>Invoice date<input type="date" name="issuedOn" required defaultValue={inv.issuedOn} /></label></div></ActionForm></details>}
+        <details className="card"><summary>Edit client and event</summary><BookingForm key={`${b.eventDate}-${b.startMin}-${b.endMin}`} mode="edit" endMin={b.endMin} fixedHours={!approving} id={id} action={act.saveDetails} today={today()} packages={pk.filter((x) => x.active).map(({ id, name, hours, priceSen }) => ({ id, name, hours, priceSen }))}
+          initial={{ name: b.name, phone: b.phone, category: b.category, venue: b.venue, state: b.state, eventDate: b.eventDate, startMin: b.startMin, setting: b.setting, notes: b.notes }} /></details>
       </div>
       <div className="stack">
         {moves.length > 0 && <section className="card stack"><h2>Photobooth set</h2>
@@ -100,11 +104,13 @@ export default async function BookingAdmin({ params }: { params: Promise<{ id: s
           <dt>Phone</dt><dd><a href={waLink("", b.phone) ?? "#"} target="_blank" rel="noreferrer">{b.phone}</a></dd><dt>Venue</dt><dd>{b.venue}</dd><dt>State</dt><dd>{b.state}</dd>
           <dt>Event</dt><dd>{[b.category, b.setting.toLowerCase()].filter(Boolean).join(", ") || "Not recorded"}</dd>{approving && p && <><dt>Wants</dt><dd>{p.name}{b.extraHours > 0 && `, ${b.extraHours} extra hour${b.extraHours > 1 ? "s" : ""}`}</dd></>}{b.notes && <><dt>Notes</dt><dd>{b.notes}</dd></>}</dl></section>
         {others.length > 0 && <section className="card"><h2>Same day</h2><ul>{others.map((o) => <li key={o.id}><a href={`/admin/bookings/${o.id}`}>{time(o.startMin)} to {time(o.endMin!)}</a>, {sets.find((x) => x.id === o.setId)?.name}, {o.venue}</li>)}</ul></section>}
-        {live && p && <section className="card"><h2>Price</h2><PriceTable b={b} packageName={p.name} /></section>}
+        {(live || inv) && p && <section className="card"><h2>Price</h2><PriceTable b={b} packageName={p.name} /></section>}
         {(b.status === "confirmed" || b.status === "completed") && due > 0 && <section className="card"><h2>Balance</h2>
           {paid ? <div className="stack"><p className="msg good">{money(due)} paid.</p><ActionForm action={act.balanceUndo} submit="Undo" kind="secondary">{hid}</ActionForm></div>
             : <div className="stack"><p>{money(due)} due by {date(b.eventDate)}.</p><ActionForm action={act.balancePaid} submit="Balance received">{hid}</ActionForm></div>}</section>}
         {!closed && <ActionForm action={act.cancel} submit="Cancel booking" kind="danger" confirm={`Cancel ${b.name}'s booking? This frees the date${inv ? " and removes the calendar event" : ""}.`}>{hid}</ActionForm>}
+        <ActionForm action={act.deleteBooking} submit={inv ? "Delete booking and invoice" : "Delete booking"} kind="danger" busy="Deleting…"
+          confirm={`Delete ${b.name}'s booking${inv ? ` and ${invoiceNo(inv.number)}` : ""} for good? Its payments and receipts go too. This can't be undone.`}>{hid}</ActionForm>
       </div>
     </div>
   </>;
