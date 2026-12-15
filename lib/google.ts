@@ -59,6 +59,12 @@ export async function upsertEvent(b: Booking) {
     end: { dateTime: iso(b.eventDate, b.endMin!), timeZone: "Asia/Kuala_Lumpur" },
   };
   let res = await call(eventsUrl(), "POST", body);
+  if (res.status === 404) {
+    // Google answers 404, not 403, when the calendar isn't shared with the service account.
+    const { client_email } = JSON.parse(await readFile(process.env.GOOGLE_SERVICE_ACCOUNT_FILE!, "utf8"));
+    throw new Error(`Google Calendar can't find the calendar. In Google Calendar, open the calendar's settings, share it with ${client_email} `
+      + `with "Make changes to events", and check that GOOGLE_CALENDAR_ID matches its Calendar ID (under "Integrate calendar").`);
+  }
   if (res.status === 409) res = await call(`${eventsUrl()}/${id}`, "PUT", body);
   await must(res, "Google Calendar");
 }
