@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CATEGORIES, LAST_END, MAX_HOURS, SHIFTS, STATES, money, planFor, time } from "@/lib/domain";
+import { CATEGORIES, LAST_END, MAX_HOURS, SHIFTS, STATES, date, money, planFor, time, waLink } from "@/lib/domain";
 import { parseWhatsAppForm } from "@/lib/parse";
 import type { Result } from "@/lib/forms";
 import { ActionForm } from "./ActionForm";
@@ -11,14 +11,17 @@ type Values = { name: string; phone: string; category: string; venue: string; st
 const BLANK: Values = { name: "", phone: "", category: "Wedding", venue: "", state: "Melaka", eventDate: "", startMin: "", setting: "Indoor", notes: "" };
 const ALL_TIMES = Array.from({ length: 27 }, (_, i) => 480 + i * 30);
 
-export function BookingForm({ action, packages, today, mode, initial, id, invoice, endMin, fixedHours, hourSen = 0 }: {
+export function BookingForm({ action, packages, today, mode, initial, id, invoice, endMin, fixedHours, hourSen = 0, waPhone }: {
+  /** Client only: the business WhatsApp number the details are sent to. */
+  waPhone?: string;
   /** Edit only: the saved end time, and whether the hours are already priced and so can't change here. */
   endMin?: number | null; fixedHours?: boolean;
   /** Client only: price of an extra hour. */
   hourSen?: number;
   /** Only for mode "new": what the price section needs. */
   invoice?: { formId: string; sets: { id: number; name: string }[]; rates: { perKm: number; hour: number; backdrop: number; deposit: number }; holdHours: number };
-  action: (fd: FormData) => Promise<Result>; today: string; mode: "client" | "new" | "edit"; id?: string; initial?: Values;
+  /** Not used by the client form, which opens WhatsApp instead. */
+  action?: (fd: FormData) => Promise<Result>; today: string; mode: "client" | "new" | "edit"; id?: string; initial?: Values;
   packages: { id: number; name: string; hours: number; priceSen: number }[];
 }) {
   const client = mode === "client";
@@ -66,7 +69,26 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
   const shift = SHIFTS.find((s) => s.key === wantedShift && (!open || startsIn(s).length > 0));
   const times = client ? (shift ? startsIn(shift) : []) : [...new Set([...ALL_TIMES, ...(v.startMin !== "" ? [v.startMin] : [])])].sort((a, b) => a - b);
 
-  const dateField = <label>Event date<input type="date" name="eventDate" required min={client ? today : undefined} value={v.eventDate} onChange={set("eventDate")} /></label>;
+  // Labels match parseWhatsAppForm, so the owner can paste the message into "New booking".
+  const sendOnWhatsApp = async (): Promise<Result> => {
+    if (!plan || start === null || !ends.includes(hours)) return { error: "Choose a package, shift, start and end time." };
+    const extra = plan.extraHours > 0 ? ` + ${plan.extraHours} extra hour${plan.extraHours > 1 ? "s" : ""}` : "";
+    const lines = [
+      "Hi Istiadat Photobooth! I'd like to book:", "",
+      `Name: ${v.name}`, `Phone: ${v.phone}`,
+      `Package: ${plan.pack.name}${extra} (${money(plan.pack.priceSen + plan.extraHours * hourSen)})`,
+      `Event category: ${v.category}`, `Date: ${date(v.eventDate)}`,
+      `Time: ${time(start)} - ${time(start + hours * 60)}`,
+      `Event venue: ${v.venue}, ${v.state}`, `Indoor/Outdoor: ${v.setting}`,
+      ...(v.notes.trim() ? [`Notes: ${v.notes.trim()}`] : []),
+    ];
+    const link = waLink(lines.join("\n"), waPhone);
+    if (!link) return { error: "Our WhatsApp number isn't set up. Please call us instead." };
+    window.location.href = link;
+    return { ok: "Opening WhatsApp…" };
+  };
+
+  const dateField =<label>Event date<input type="date" name="eventDate" required min={client ? today : undefined} value={v.eventDate} onChange={set("eventDate")} /></label>;
 
   return (
     <>
@@ -78,8 +100,8 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
           <p className="hint">Check every field afterwards, especially the date, time and state.</p>
         </details>
       )}
-      <ActionForm action={action} className="form" submit={client ? "Check my date" : mode === "edit" ? "Save details" : deposit === "no" ? "Hold this date" : "Create invoice"}
-        confirm={mode === "new" ? transportCheck(v.state) : undefined} busy={client ? "Sending…" : "Saving…"}>
+      <ActionForm action={client || !action ? sendOnWhatsApp : action} className="form" submit={client ? "Send details on WhatsApp" : mode === "edit" ? "Save details" : deposit === "no" ? "Hold this date" : "Create invoice"}
+        confirm={mode === "new" ? transportCheck(v.state) : undefined} busy={client ? "Opening WhatsApp…" : "Saving…"}>
         {id && <input type="hidden" name="id" value={id} />}
         {client && (
           <fieldset className="packages">
@@ -93,6 +115,7 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
           </fieldset>
         )}
         {client && <Calendar today={today} hours={shortest} value={v.eventDate} onPick={(eventDate) => setV((o) => ({ ...o, eventDate }))} />}
+        {client && <p className="hint">Subject to availability and changes. For further confirmation, kindly WhatsApp us.</p>}
         {client && <>{dateField}
           <fieldset>
             <legend>Shift</legend>
@@ -153,7 +176,6 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
             <div className="grid2"><label>Invoice number<input name="existingNo" placeholder="INV-00113" /></label>
               <label>Invoice date<input type="date" name="issuedOn" defaultValue={today} max={today} /></label></div></details>}
         </>}
-        {client && <div className="trap" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>}
       </ActionForm>
     </>
   );
