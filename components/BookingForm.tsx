@@ -104,8 +104,8 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
         confirm={mode === "new" ? transportCheck(v.state) : undefined} busy={client ? "Opening WhatsApp…" : "Saving…"}>
         {id && <input type="hidden" name="id" value={id} />}
         {client && <Calendar today={today} hours={shortest} value={v.eventDate} onPick={(eventDate) => setV((o) => ({ ...o, eventDate }))} />}
-        {client && <p className="hint">Subject to availability and changes. For further confirmation, kindly WhatsApp us.</p>}
         {client && dateField}
+        {client && <p className="hint">Subject to availability and changes. For further confirmation, kindly WhatsApp us.</p>}
         {client && !!included?.length && <section><h2>In every package</h2><ul>{included.map((x) => <li key={x}>{x}</li>)}</ul></section>}
         {client && (
           <fieldset className="packages">
