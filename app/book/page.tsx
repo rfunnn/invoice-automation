@@ -12,8 +12,7 @@ export default async function Home() {
       <img className="brand" src="/brand.png" alt="Istiadat" width={800} height={626} />
       <header><h1>Check your date</h1>
         <p className="intro">Tell us about your event. Your details are sent to us on WhatsApp, and we&apos;ll confirm the date and price there before you pay anything.</p></header>
-      {active[0] && <section><h2>In every package</h2><ul>{active[0].inclusions.filter((x) => !/transport/i.test(x)).map((x) => <li key={x}>{x}</li>)}</ul></section>}
-      <BookingForm mode="client" waPhone={s.businessPhone} today={today()} hourSen={s.extraHourSen}
+      <BookingForm mode="client" waPhone={s.businessPhone} included={active[0]?.inclusions.filter((x) => !/transport/i.test(x))} today={today()} hourSen={s.extraHourSen}
         packages={active.map(({ id, name, hours, priceSen }) => ({ id, name, hours, priceSen }))} />
       <footer>{wa && <a href={wa}>Ask us on WhatsApp</a>}</footer>
     </main>

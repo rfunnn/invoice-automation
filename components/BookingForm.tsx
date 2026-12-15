@@ -11,9 +11,9 @@ type Values = { name: string; phone: string; category: string; venue: string; st
 const BLANK: Values = { name: "", phone: "", category: "Wedding", venue: "", state: "Melaka", eventDate: "", startMin: "", setting: "Indoor", notes: "" };
 const ALL_TIMES = Array.from({ length: 27 }, (_, i) => 480 + i * 30);
 
-export function BookingForm({ action, packages, today, mode, initial, id, invoice, endMin, fixedHours, hourSen = 0, waPhone }: {
-  /** Client only: the business WhatsApp number the details are sent to. */
-  waPhone?: string;
+export function BookingForm({ action, packages, today, mode, initial, id, invoice, endMin, fixedHours, hourSen = 0, waPhone, included }: {
+  /** Client only: the business WhatsApp number the details are sent to, and what every package includes. */
+  waPhone?: string; included?: string[];
   /** Edit only: the saved end time, and whether the hours are already priced and so can't change here. */
   endMin?: number | null; fixedHours?: boolean;
   /** Client only: price of an extra hour. */
@@ -103,6 +103,10 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
       <ActionForm action={client || !action ? sendOnWhatsApp : action} className="form" submit={client ? "Send details on WhatsApp" : mode === "edit" ? "Save details" : deposit === "no" ? "Hold this date" : "Create invoice"}
         confirm={mode === "new" ? transportCheck(v.state) : undefined} busy={client ? "Opening WhatsApp…" : "Saving…"}>
         {id && <input type="hidden" name="id" value={id} />}
+        {client && <Calendar today={today} hours={shortest} value={v.eventDate} onPick={(eventDate) => setV((o) => ({ ...o, eventDate }))} />}
+        {client && <p className="hint">Subject to availability and changes. For further confirmation, kindly WhatsApp us.</p>}
+        {client && dateField}
+        {client && !!included?.length && <section><h2>In every package</h2><ul>{included.map((x) => <li key={x}>{x}</li>)}</ul></section>}
         {client && (
           <fieldset className="packages">
             <legend>Package</legend>
@@ -114,9 +118,7 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
             ))}
           </fieldset>
         )}
-        {client && <Calendar today={today} hours={shortest} value={v.eventDate} onPick={(eventDate) => setV((o) => ({ ...o, eventDate }))} />}
-        {client && <p className="hint">Subject to availability and changes. For further confirmation, kindly WhatsApp us.</p>}
-        {client && <>{dateField}
+        {client && <>
           <fieldset>
             <legend>Shift</legend>
             {SHIFTS.map((s) => { const full = !!open && !startsIn(s).length; return (
