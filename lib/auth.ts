@@ -31,4 +31,4 @@ export async function isAdmin() {
   return jwtVerify(t, key, { algorithms: ["HS256"], subject: "admin" }).then(() => true, () => false);
 }
 /** Call at the top of every admin page, action and route. */
-export async function requireAdmin() { if (!(await isAdmin())) redirect("/login"); }
+export async function requireAdmin() { if (!(await isAdmin())) redirect("/admin"); }

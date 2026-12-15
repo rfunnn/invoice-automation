@@ -6,6 +6,10 @@ const config: NextConfig = {
   serverExternalPackages: ["pg", "@react-pdf/renderer"],
   // Receipts are uploaded through a server action (8 MB limit enforced in lib/receipts.ts).
   experimental: { serverActions: { bodySizeLimit: "9mb" } },
+  // Links sent before the booking page moved to / and sign-in moved to /admin.
+  async redirects() {
+    return [{ source: "/book", destination: "/", permanent: false }, { source: "/login", destination: "/admin", permanent: false }];
+  },
   async headers() {
     return [{
       source: "/:path*",
