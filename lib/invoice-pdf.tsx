@@ -39,7 +39,10 @@ function Line({ label, value, bold }: { label: string; value?: string; bold?: bo
   );
 }
 
-function InvoiceDoc({ n, issuedOn, d }: { n: number; issuedOn: string; d: InvoiceSnapshot }) {
+/** Where to pay. Taken from the current settings, so every invoice shows today's account. The QR is a JPG or PNG. */
+export type Bank = { name: string; accountName: string; accountNo: string; qr?: { data: Buffer; format: "jpg" | "png" } };
+
+function InvoiceDoc({ n, issuedOn, d, bank }: { n: number; issuedOn: string; d: InvoiceSnapshot; bank?: Bank }) {
   const t = invoiceTotals(d);
   const meta = [["INVOICE #", invoiceNo(n)], ["DATE", date(issuedOn)], ["DUE DATE", date(d.eventDate)]];
   return (
@@ -107,6 +110,19 @@ function InvoiceDoc({ n, issuedOn, d }: { n: number; issuedOn: string; d: Invoic
           </View>
         </View>
 
+        {bank && (!!bank.accountNo || !!bank.qr) && (
+          <View wrap={false} style={[s.row, { marginTop: 16, border: "1pt solid #000", padding: 8, alignItems: "center" }]}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={[s.b, { fontSize: 10 }]}>PAYMENT DETAILS</Text>
+              {!!bank.name && <Text>Bank: <Text style={s.b}>{bank.name}</Text></Text>}
+              {!!bank.accountName && <Text>Account name: <Text style={s.b}>{bank.accountName}</Text></Text>}
+              {!!bank.accountNo && <Text>Account number: <Text style={s.b}>{bank.accountNo}</Text></Text>}
+              <Text style={{ color: GREY }}>Please send the receipt to us on WhatsApp after paying.</Text>
+            </View>
+            {bank.qr && <Image src={bank.qr} style={{ width: 90, height: 90, objectFit: "contain" }} />}
+          </View>
+        )}
+
         <Text style={[s.b, { fontSize: 12.5, marginTop: 20, marginBottom: 6 }]} minPresenceAhead={60}>Terms & Conditions</Text>
         {d.tnc.split("\n").map((l) => l.trim()).filter(Boolean).map((l, i) => l.startsWith("## ")
           ? <Text key={i} style={[s.b, { marginTop: 5 }]}>{l.slice(3)}</Text>
@@ -120,5 +136,5 @@ function InvoiceDoc({ n, issuedOn, d }: { n: number; issuedOn: string; d: Invoic
   );
 }
 
-export const renderInvoice = (n: number, issuedOn: string, d: InvoiceSnapshot) =>
-  renderToBuffer(<InvoiceDoc n={n} issuedOn={issuedOn} d={d} />);
+export const renderInvoice = (n: number, issuedOn: string, d: InvoiceSnapshot, bank?: Bank) =>
+  renderToBuffer(<InvoiceDoc n={n} issuedOn={issuedOn} d={d} bank={bank} />);

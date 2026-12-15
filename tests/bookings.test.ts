@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import { Client } from "pg";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -113,6 +114,11 @@ describe("booking flow", () => {
     expect(inv.number).toBe(112);
     expect(inv.snapshot).toMatchObject({ packageName: "Mahligai", transportSen: 8600, time: "12PM TILL 4PM" });
     expect((await renderInvoice(inv.number, inv.issuedOn, inv.snapshot)).subarray(0, 5).toString()).toBe("%PDF-");
+    const qr = { data: readFileSync("public/brand.png"), format: "png" as const };
+    const pdf = await renderInvoice(inv.number, inv.issuedOn, inv.snapshot, { name: "Maybank", accountName: "Istiadat Enterprise", accountNo: "5123 4567 8901", qr });
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    if (process.env.SAVE_PDF) writeFileSync(process.env.SAVE_PDF, pdf);
+    await renderInvoice(inv.number, inv.issuedOn, inv.snapshot, { name: "", accountName: "", accountNo: "" }); // Nothing set up yet.
   });
   it("issues one invoice when Deposit received is tapped many times at once", async () => {
     const b = await make();
