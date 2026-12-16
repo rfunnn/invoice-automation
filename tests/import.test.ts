@@ -29,7 +29,7 @@ beforeAll(async () => {
   await c.query("drop database if exists istiadat_import_test with (force)"); await c.query("create database istiadat_import_test"); await c.end();
   await runMigrations();
 });
-beforeEach(async () => { await db().execute("truncate bookings, payments, invoices"); await db().update(S.appSettings).set({ nextInvoiceNo: 5 }); });
+beforeEach(async () => { await db().execute("truncate quotations, bookings, payments, invoices"); await db().update(S.appSettings).set({ nextInvoiceNo: 5 }); });
 afterAll(() => db().$client.end());
 
 describe("reading the sheet", () => {

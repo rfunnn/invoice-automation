@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { db, type Tx } from "./db";
-import { appSettings, bookings, boothSets, invoices, packages, payments, type Booking } from "./db/schema";
+import { appSettings, bookings, boothSets, invoices, packages, payments, type Booking, type Package } from "./db/schema";
 import { DEPOSIT_SEN, HOLDING, LAST_END, SHIFTS, addDays, addMonths, date, dayStatus, freeSets, invoiceNo, isSetFree, openSlots, planFor, planMove, time, today, totals, type Addon, type DayStatus, type Job } from "./domain";
 import { UserError } from "./errors";
 import { calendarOn, deleteEvent, sheetOn, upsertEvent, writeSalesRow } from "./google";
 import { buildSnapshot } from "./invoice";
 import { removeUpload } from "./receipts";
-import { getSettings } from "./settings";
+import { getSettings, type Settings } from "./settings";
 import { notify } from "./telegram";
 
 export const token = () => randomBytes(24).toString("base64url");
@@ -21,6 +21,8 @@ export type Details = {
 export type Quote = {
   packageId: number; setId: number | null; extraHours: number; newBackdrop: boolean; otherAddon: Addon | null;
   discountSen: number; discountNote: string; transportSen: number; distanceKm: number | null;
+  /** A package price agreed earlier, such as on a quotation. Only used with that same package. */
+  agreed?: { packageId: number; priceSen: number };
 };
 /** existingNo and issuedOn let an invoice made before this app keep its number and date. */
 export type Paid = { existingNo: number | null; issuedOn: string };
@@ -76,7 +78,7 @@ async function lockBooking(tx: Tx, id: string) {
   if (!b) throw new UserError("Booking not found.");
   return b;
 }
-const getPackage = async (tx: Tx, id: number) => {
+export const getPackage = async (tx: Tx, id: number) => {
   const [p] = await tx.select().from(packages).where(eq(packages.id, id));
   if (!p) throw new UserError("Choose a package.");
   return p;
@@ -119,15 +121,10 @@ async function quoteIn(tx: Tx, id: string, q: Quote, approve: boolean) {
   if (approve ? !["enquiry", "expired"].includes(before.status) : !["approved", "receipt_uploaded", "confirmed", "completed", "cancelled"].includes(before.status))
     throw new UserError("This booking has already moved on. Refresh the page to see its current status.");
   const s = await getSettings(tx), p = await getPackage(tx, q.packageId);
-  const endMin = before.startMin + (p.hours + q.extraHours) * 60;
-  if (endMin > LAST_END) throw new UserError(`This would end at ${time(endMin)}. Service ends at 11pm.`);
-  const addons: Addon[] = [];
-  if (q.extraHours) addons.push({ key: "hours", label: `Extra ${q.extraHours} hour${q.extraHours > 1 ? "s" : ""}`, sen: q.extraHours * s.extraHourSen });
-  if (q.newBackdrop) addons.push({ key: "backdrop", label: "New backdrop colour", sen: s.backdropSen });
-  if (q.otherAddon) addons.push(q.otherAddon);
+  const endMin = endOf(before.startMin, p, q), addons = addonsFor(q, s);
   const price = {
     // Keep the agreed price unless the package itself changes.
-    priceSen: !approve && before.packageId === p.id ? before.priceSen : p.priceSen,
+    priceSen: q.agreed?.packageId === p.id ? q.agreed.priceSen : !approve && before.packageId === p.id ? before.priceSen : p.priceSen,
     addons, discountSen: q.discountSen, transportSen: q.transportSen,
     depositSen: approve ? DEPOSIT_SEN : before.depositSen,
   };
@@ -140,6 +137,20 @@ async function quoteIn(tx: Tx, id: string, q: Quote, approve: boolean) {
   }).where(eq(bookings.id, id)).returning();
   await refreshInvoice(tx, b);
   return b;
+}
+
+/** When the job ends with this package and extra hours. Refuses anything past 11pm. */
+export function endOf(startMin: number, p: Pick<Package, "hours">, q: Pick<Quote, "extraHours">) {
+  const endMin = startMin + (p.hours + q.extraHours) * 60;
+  if (endMin > LAST_END) throw new UserError(`This would end at ${time(endMin)}. Service ends at 11pm.`);
+  return endMin;
+}
+export function addonsFor(q: Quote, s: Pick<Settings, "extraHourSen" | "backdropSen">) {
+  const addons: Addon[] = [];
+  if (q.extraHours) addons.push({ key: "hours", label: `Extra ${q.extraHours} hour${q.extraHours > 1 ? "s" : ""}`, sen: q.extraHours * s.extraHourSen });
+  if (q.newBackdrop) addons.push({ key: "backdrop", label: "New backdrop colour", sen: s.backdropSen });
+  if (q.otherAddon) addons.push(q.otherAddon);
+  return addons;
 }
 
 /**

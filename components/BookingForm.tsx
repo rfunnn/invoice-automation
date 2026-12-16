@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CATEGORIES, LAST_END, MAX_HOURS, SHIFTS, STATES, date, money, planFor, time, waLink } from "@/lib/domain";
+import { CATEGORIES, LAST_END, MAX_HOURS, SHIFTS, STATES, date, money, planFor, time, waLink, type Addon } from "@/lib/domain";
 import { parseWhatsAppForm } from "@/lib/parse";
 import type { Result } from "@/lib/forms";
 import { ActionForm } from "./ActionForm";
 import { Calendar } from "./Calendar";
 import { QuoteFields, transportCheck } from "./QuoteForm";
 
+type Priced = { packageId: number; priceSen: number; extraHours: number; addons: Addon[]; discountSen: number; discountNote: string; transportSen: number; distanceKm: number | null };
 type Values = { name: string; phone: string; category: string; venue: string; state: string; eventDate: string; startMin: number | ""; setting: string; notes: string };
 const BLANK: Values = { name: "", phone: "", category: "Wedding", venue: "", state: "Melaka", eventDate: "", startMin: "", setting: "Indoor", notes: "" };
 const ALL_TIMES = Array.from({ length: 27 }, (_, i) => 480 + i * 30);
@@ -18,13 +19,13 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
   endMin?: number | null; fixedHours?: boolean;
   /** Client only: price of an extra hour. */
   hourSen?: number;
-  /** Only for mode "new": what the price section needs. */
-  invoice?: { formId: string; sets: { id: number; name: string }[]; rates: { perKm: number; hour: number; backdrop: number; deposit: number }; holdHours: number };
-  /** Not used by the client form, which opens WhatsApp instead. */
-  action?: (fd: FormData) => Promise<Result>; today: string; mode: "client" | "new" | "edit"; id?: string; initial?: Values;
+  /** Only for modes "new" and "quote": what the price section needs. priced is a saved quotation's price, when editing one. */
+  invoice?: { formId: string; sets: { id: number; name: string }[]; rates: { perKm: number; hour: number; backdrop: number; deposit: number }; holdHours: number; priced?: Priced };
+  /** Not used by the client form, which opens WhatsApp instead. "quote" makes or edits a quotation: no deposit and no set. */
+  action?: (fd: FormData) => Promise<Result>; today: string; mode: "client" | "new" | "edit" | "quote"; id?: string; initial?: Values;
   packages: { id: number; name: string; hours: number; priceSen: number }[];
 }) {
-  const client = mode === "client";
+  const client = mode === "client", quoting = mode === "quote";
   const [v, setV] = useState<Values>(initial ?? BLANK);
   // The length is kept, not the end time, so moving the start moves the end with it.
   const [hours, setHours] = useState(initial && endMin && initial.startMin !== "" ? (endMin - initial.startMin) / 60 : 0);
@@ -92,7 +93,7 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
 
   return (
     <>
-      {mode === "new" && (
+      {(mode === "new" || (quoting && !id)) && (
         <details className="card paste">
           <summary>Paste a form the client filled in on WhatsApp</summary>
           <label>Client&apos;s message<textarea rows={8} value={paste} onChange={(e) => setPaste(e.target.value)} /></label>
@@ -100,8 +101,8 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
           <p className="hint">Check every field afterwards, especially the date, time and state.</p>
         </details>
       )}
-      <ActionForm action={client || !action ? sendOnWhatsApp : action} className="form" submit={client ? "Send details on WhatsApp" : mode === "edit" ? "Save details" : deposit === "no" ? "Hold this date" : "Create invoice"}
-        confirm={mode === "new" ? transportCheck(v.state) : undefined} busy={client ? "Opening WhatsApp…" : "Saving…"}>
+      <ActionForm action={client || !action ? sendOnWhatsApp : action} className="form" submit={client ? "Send details on WhatsApp" : mode === "edit" ? "Save details" : quoting ? (id ? "Save quotation" : "Create quotation") : deposit === "no" ? "Hold this date" : "Create invoice"}
+        confirm={mode === "new" || quoting ? transportCheck(v.state) : undefined} busy={client ? "Opening WhatsApp…" : "Saving…"}>
         {id && <input type="hidden" name="id" value={id} />}
         {client && <Calendar today={today} hours={shortest} value={v.eventDate} onPick={(eventDate) => setV((o) => ({ ...o, eventDate }))} />}
         {client && <p className="hint">Subject to availability and changes. For further confirmation, kindly WhatsApp us.</p>}
@@ -164,10 +165,11 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
         {invoice && <>
           <input type="hidden" name="formId" value={invoice.formId} />
           <h2>Price</h2>
-          <QuoteFields approving wanted={hours} onLength={setHours} packages={packages} sets={invoice.sets} rates={invoice.rates} day={v.eventDate >= today ? v.eventDate : undefined}
+          <QuoteFields approving={!invoice.priced} noSet={quoting} wanted={hours} onLength={setHours} packages={packages} sets={invoice.sets} rates={invoice.rates} day={v.eventDate >= today ? v.eventDate : undefined}
             mapsUrl={`https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: "Cheng, Melaka", destination: `${v.venue}, ${v.state}`, travelmode: "driving" })}`}
-            b={{ id: "", state: v.state, startMin: v.startMin === "" ? -1 : v.startMin, packageId: null, priceSen: 0, setId: null, extraHours: 0, addons: [], discountSen: 0, discountNote: "", transportSen: 0, distanceKm: null }} />
-          <fieldset>
+            b={{ id: "", state: v.state, startMin: v.startMin === "" ? -1 : v.startMin, setId: null,
+              ...(invoice.priced ?? { packageId: null, priceSen: 0, extraHours: 0, addons: [], discountSen: 0, discountNote: "", transportSen: 0, distanceKm: null }) }} />
+          {!quoting && <><fieldset>
             <legend>Is the {money(invoice.rates.deposit)} deposit in your bank account?</legend>
             {[["yes", "Yes, create the invoice", "The date is confirmed straight away"], ["no", "Not yet, hold the date", `Released after ${invoice.holdHours} hours without a deposit`]].map(([k, t, d]) => (
               <label key={k} className="option"><input type="radio" name="deposit" value={k} required checked={deposit === k} onChange={() => setDeposit(k)} /><span><strong>{t}</strong><small>{d}</small></span></label>
@@ -176,6 +178,7 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
           {deposit === "yes" && <details><summary>This booking already has an invoice</summary>
             <div className="grid2"><label>Invoice number<input name="existingNo" placeholder="INV-00113" /></label>
               <label>Invoice date<input type="date" name="issuedOn" defaultValue={today} max={today} /></label></div></details>}
+          </>}
         </>}
       </ActionForm>
     </>

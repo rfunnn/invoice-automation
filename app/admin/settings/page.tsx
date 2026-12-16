@@ -30,11 +30,13 @@ export default async function SettingsPage() {
       <h2>Booking rules</h2>
       <div className="grid2"><F n="gapHours" l="Hours needed between two jobs on one set" v={s.gapMin / 60} type="number" step="0.5" min={0} max={12} /><F n="maxJobs" l="Most jobs per set in a day" v={s.maxJobs} type="number" min={1} max={5} /></div>
       <div className="grid2"><F n="holdHours" l="Hours to hold a date without a deposit" v={s.holdHours} type="number" min={1} max={720} /><F n="nextInvoiceNo" l="Next invoice number" v={s.nextInvoiceNo} type="number" min={1} /></div>
+      <div className="grid2"><F n="quoteValidDays" l="Days a quotation stays valid" v={s.quoteValidDays} type="number" min={1} max={365} /><F n="nextQuoteNo" l="Next quotation number" v={s.nextQuoteNo} type="number" min={1} /></div>
       <h2>Invoice header</h2>
       <F n="businessName" l="Business name" v={s.businessName} />
       <div className="grid2"><F n="businessPhone" l="Phone" v={s.businessPhone} /><F n="businessEmail" l="Email" v={s.businessEmail} /></div>
       <h2>WhatsApp messages</h2>
-      <p className="hint">These fill themselves in: {"{name} {date} {time} {venue} {package} {total} {deposit} {balance} {hold} {link} {invoice} {invoiceLink}"}</p>
+      <p className="hint">These fill themselves in: {"{name} {date} {time} {venue} {package} {total} {deposit} {balance} {hold} {link} {invoice} {invoiceLink}"}. The quotation message also has {"{quote} {quoteLink} {validUntil}"}.</p>
+      <T n="msgQuote" l="Quotation" v={s.msgQuote} rows={10} />
       <T n="msgApproved" l="Date available, asks for deposit" v={s.msgApproved} rows={9} /><T n="msgInvoice" l="Deposit received, with invoice" v={s.msgInvoice} rows={9} />
       <T n="msgReminder" l="Reminder before the event" v={s.msgReminder} rows={7} /><T n="msgUnavailable" l="Date not available" v={s.msgUnavailable} rows={3} />
       <h2>Terms and conditions</h2>

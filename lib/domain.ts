@@ -30,6 +30,7 @@ export const date = (iso: string) => iso.split("-").reverse().join("/");
 export const weekday = (iso: string) =>
   new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
 export const invoiceNo = (n: number) => `INV-${String(n).padStart(5, "0")}`;
+export const quoteNo = (n: number) => `QUO-${String(n).padStart(5, "0")}`;
 
 const MY = "Asia/Kuala_Lumpur";
 export const today = (now = new Date()) => now.toLocaleDateString("en-CA", { timeZone: MY });

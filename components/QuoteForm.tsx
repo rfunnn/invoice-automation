@@ -9,6 +9,8 @@ type Fields = {
   approving: boolean; packages: Pkg[]; sets: { id: number; name: string; jobs?: string[] }[]; mapsUrl: string;
   rates: { perKm: number; hour: number; backdrop: number; deposit: number };
   b: { id: string; state: string; startMin: number; packageId: number | null; priceSen: number; setId: number | null; extraHours: number; addons: Addon[]; discountSen: number; discountNote: string; transportSen: number; distanceKm: number | null };
+  /** A quotation holds no set, so it hides the set picker. */
+  noSet?: boolean;
   /** When given, shows whether a set is free on this day. */
   day?: string;
   /** Hours between the start and end time on the same form. Package and extra hours follow it, and report back when changed. */
@@ -68,10 +70,10 @@ export function QuoteFields(p: Fields) {
           <option value="">Choose a package</option>
           {p.packages.map((x) => <option key={x.id} value={x.id}>{x.name}, {x.hours} hours, {money(x.priceSen)}</option>)}
         </select></label>
-        <label>Photobooth set<select name="setId" defaultValue={b.setId ?? ""}>
+        {!p.noSet && <label>Photobooth set<select name="setId" defaultValue={b.setId ?? ""}>
           <option value="">Choose a free set for me</option>
           {p.sets.map((x) => <option key={x.id} value={x.id}>{x.name}{!x.jobs ? "" : x.jobs.length ? ` (${x.jobs.join(", ")})` : " (no other job)"}</option>)}
-        </select></label>
+        </select></label>}
       </div>
       {open && b.startMin >= 0 && b.startMin % 30 === 0 && (open.includes(b.startMin)
         ? <p className="msg good" role="status">A set is free at {time(b.startMin)}.</p>

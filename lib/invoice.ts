@@ -19,7 +19,9 @@ export type InvoiceSnapshot = {
   tnc: string;
 };
 
-export function buildSnapshot(b: Booking, p: Package, s: Settings): InvoiceSnapshot {
+export type Snapshotted = Pick<Booking, "name" | "venue" | "state" | "phone" | "eventDate" | "priceSen" | "startMin" | "endMin"
+  | "addons" | "discountSen" | "discountNote" | "transportSen" | "depositSen">;
+export function buildSnapshot(b: Snapshotted, p: Package, s: Settings): InvoiceSnapshot {
   return {
     business: { name: s.businessName, phone: s.businessPhone, email: s.businessEmail },
     client: { name: b.name, venue: b.venue, state: b.state, phone: b.phone },
@@ -37,11 +39,11 @@ export function buildSnapshot(b: Booking, p: Package, s: Settings): InvoiceSnaps
   };
 }
 
-/** e.g. INV-00111_AISYAH_SHAH_ALAM.pdf */
-export function invoiceFilename(n: number, s: InvoiceSnapshot) {
+/** e.g. INV-00111_AISYAH_SHAH_ALAM.pdf, or QUO-00001_... with quoteNo. */
+export function invoiceFilename(n: number, s: InvoiceSnapshot, label = invoiceNo) {
   const clean = (v: string) => v.normalize("NFKD").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").toUpperCase();
   const place = clean(s.client.venue.split(/[,@]/).pop() ?? "");
-  return [invoiceNo(n), clean(s.client.name), place].filter(Boolean).join("_").slice(0, 100) + ".pdf";
+  return [label(n), clean(s.client.name), place].filter(Boolean).join("_").slice(0, 100) + ".pdf";
 }
 export const invoiceTotals = (s: InvoiceSnapshot) => totals(s);
 export const lockDate = (s: InvoiceSnapshot) => `${date(s.eventDate)} ${weekday(s.eventDate)}`;

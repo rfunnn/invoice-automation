@@ -53,19 +53,22 @@ export const settingsSchema = z.object({
   extraHourSen: int(20000, 0, 1_000_000),
   backdropSen: int(15000, 0, 1_000_000),
   holdHours: int(48, 1, 720),
+  /** Days a quotation stays valid. */
+  quoteValidDays: int(14, 1, 365),
   gapMin: int(120, 0, 720),
   maxJobs: int(2, 1, 5),
   bookingTnc: str(BOOKING_TNC),
   invoiceTnc: str(INVOICE_TNC),
   msgApproved: str("Hi {name}! Good news, {date} ({time}) is available 🎉\n\nPackage: {package}\nTotal: {total}\n\nTo lock your date, please read our T&C, pay the {deposit} deposit and upload your receipt here:\n{link}\n\nWe'll hold this date until {hold}. Thank you!\nIstiadat Photobooth"),
   msgInvoice: str("Hi {name}! We've received your deposit and your date is locked 🎉\n\n{date}, {time}\n{venue}\n\nInvoice {invoice}: {invoiceLink}\nBalance due on or before your event: {balance}\n\nThank you!\nIstiadat Photobooth"),
+  msgQuote: str("Hi {name}! Here is your quotation {quote} 😊\n\n{date}, {time}\n{venue}\nPackage: {package}\nTotal: {total}\n\nView it here: {quoteLink}\n\nThis price is valid until {validUntil}. Your date is locked once the {deposit} deposit is paid, subject to availability.\n\nThank you!\nIstiadat Photobooth"),
   msgReminder: str("Hi {name}! Your event is coming up soon 😊\n\n{date}, {time}\n{venue}\nBalance: {balance}\n\nPlease let us know if anything has changed. See you there!\nIstiadat Photobooth"),
   msgUnavailable: str("Hi {name}, thank you for your interest! Sorry, we're fully booked on {date} at {time}. Would another date or time work for you?\nIstiadat Photobooth"),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
-export async function getSettings(x: Db | Tx = db()): Promise<Settings & { nextInvoiceNo: number }> {
+export async function getSettings(x: Db | Tx = db()): Promise<Settings & { nextInvoiceNo: number; nextQuoteNo: number }> {
   const [row] = await x.select().from(appSettings).where(eq(appSettings.id, 1));
   if (!row) throw new Error("Settings row is missing. Has the database migration run?");
-  return { ...settingsSchema.parse(row.data), nextInvoiceNo: row.nextInvoiceNo };
+  return { ...settingsSchema.parse(row.data), nextInvoiceNo: row.nextInvoiceNo, nextQuoteNo: row.nextQuoteNo };
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import { date, invoiceNo, money } from "./domain";
+import { date, invoiceNo, money, quoteNo } from "./domain";
 import { invoiceTotals, lockDate, type InvoiceSnapshot } from "./invoice";
 
 const asset = (f: string) => path.join(process.cwd(), "assets", f);
@@ -42,11 +42,13 @@ function Line({ label, value, bold }: { label: string; value?: string; bold?: bo
 /** Where to pay. Taken from the current settings, so every invoice shows today's account. The QR is a JPG or PNG. */
 export type Bank = { name: string; accountName: string; accountNo: string; qr?: { data: Buffer; format: "jpg" | "png" } };
 
-function InvoiceDoc({ n, issuedOn, d, bank }: { n: number; issuedOn: string; d: InvoiceSnapshot; bank?: Bank }) {
-  const t = invoiceTotals(d);
-  const meta = [["INVOICE #", invoiceNo(n)], ["DATE", date(issuedOn)], ["DUE DATE", date(d.eventDate)]];
+/** A quotation is printed like an invoice, but shows the full total and asks for the deposit instead of taking it off. */
+function InvoiceDoc({ n, issuedOn, d, bank, validUntil }: { n: number; issuedOn: string; d: InvoiceSnapshot; bank?: Bank; validUntil?: string }) {
+  const t = invoiceTotals(d), quote = validUntil !== undefined, title = quote ? "Quotation" : "Invoice", no = quote ? quoteNo(n) : invoiceNo(n);
+  const meta = quote ? [["QUOTATION #", no], ["DATE", date(issuedOn)], ["VALID UNTIL", date(validUntil)]]
+    : [["INVOICE #", no], ["DATE", date(issuedOn)], ["DUE DATE", date(d.eventDate)]];
   return (
-    <Document title={`Invoice ${invoiceNo(n)}`} author={d.business.name}>
+    <Document title={`${title} ${no}`} author={d.business.name}>
       <Page size="A4" style={s.page}>
         <View style={[s.row, { alignItems: "center" }]}>
           <View style={{ flexDirection: "row" }}>
@@ -57,12 +59,12 @@ function InvoiceDoc({ n, issuedOn, d, bank }: { n: number; issuedOn: string; d: 
               <Text>{d.business.email}</Text>
             </View>
           </View>
-          <Text style={[s.b, { fontSize: 27 }]}>Invoice</Text>
+          <Text style={[s.b, { fontSize: 27 }]}>{title}</Text>
         </View>
 
         <View style={[s.row, s.line, { marginTop: 16 }]}>
           <View style={{ flex: 1, paddingRight: 24, gap: 5 }}>
-            <Text style={s.b}>BILL TO</Text>
+            <Text style={s.b}>{quote ? "QUOTE FOR" : "BILL TO"}</Text>
             <Text style={s.b}>{d.client.name.toUpperCase()}</Text>
             <Text>{d.client.venue.toUpperCase()}</Text>
             <Text>{d.client.state.toUpperCase()}</Text>
@@ -101,14 +103,17 @@ function InvoiceDoc({ n, issuedOn, d, bank }: { n: number; issuedOn: string; d: 
           <Text style={[s.b, { width: 290, textAlign: "right" }]}>SUBTOTAL</Text><Text style={s.b}>{money(t.subtotal)}</Text>
         </View>
         <View style={s.sec}>
-          <Line label="DEPOSIT" value={money(-d.depositSen)} bold />
-          <Text style={s.sub}>• Lock date {lockDate(d)}</Text>
+          <Line label={quote ? "DEPOSIT TO LOCK DATE" : "DEPOSIT"} value={money(quote ? d.depositSen : -d.depositSen)} bold />
+          <Text style={s.sub}>• {quote ? "Event date" : "Lock date"} {lockDate(d)}</Text>
         </View>
         <View wrap={false} style={{ marginTop: 14, borderTop: "1.5pt solid #000", alignItems: "flex-end" }}>
           <View style={[s.row, { backgroundColor: GREY, color: "#fff", width: 268, paddingVertical: 8, paddingLeft: 10, paddingRight: 44 }]}>
-            <Text style={[s.b, { fontSize: 10 }]}>TOTAL AMOUNT DUE</Text><Text style={[s.b, { fontSize: 10 }]}>{money(t.due)}</Text>
+            <Text style={[s.b, { fontSize: 10 }]}>{quote ? "TOTAL" : "TOTAL AMOUNT DUE"}</Text><Text style={[s.b, { fontSize: 10 }]}>{money(quote ? t.subtotal : t.due)}</Text>
           </View>
         </View>
+        {quote && <Text style={{ marginTop: 10, color: GREY }}>
+          This quotation does not reserve the date. The date is locked once the {money(d.depositSen)} deposit is paid, subject to availability.
+          Balance after deposit: {money(t.due)}.</Text>}
 
         {bank && (!!bank.accountNo || !!bank.qr) && (
           <View wrap={false} style={[s.row, { marginTop: 16, border: "1pt solid #000", padding: 8, alignItems: "center" }]}>
@@ -138,3 +143,5 @@ function InvoiceDoc({ n, issuedOn, d, bank }: { n: number; issuedOn: string; d: 
 
 export const renderInvoice = (n: number, issuedOn: string, d: InvoiceSnapshot, bank?: Bank) =>
   renderToBuffer(<InvoiceDoc n={n} issuedOn={issuedOn} d={d} bank={bank} />);
+export const renderQuotation = (n: number, issuedOn: string, validUntil: string, d: InvoiceSnapshot) =>
+  renderToBuffer(<InvoiceDoc n={n} issuedOn={issuedOn} d={d} validUntil={validUntil} />);

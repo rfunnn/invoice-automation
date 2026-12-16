@@ -12,7 +12,9 @@ const B = await import("@/lib/bookings");
 const { db } = await import("@/lib/db");
 const S = await import("@/lib/db/schema");
 const { runMigrations, buildDigest } = await import("@/lib/startup");
-const { renderInvoice } = await import("@/lib/invoice-pdf");
+const { renderInvoice, renderQuotation } = await import("@/lib/invoice-pdf");
+const { addDays, totals } = await import("@/lib/domain");
+const { randomUUID } = await import("node:crypto");
 
 const h = (n: number) => n * 60, DAY = "2030-05-04";
 const details = (o = {}) => ({ name: "Aina", phone: "0123456789", category: "Wedding", venue: "Dewan, Klebang", state: "Melaka", eventDate: DAY, startMin: h(12), setting: "Indoor", packageId: null, notes: "", ...o });
@@ -26,8 +28,8 @@ beforeAll(async () => {
   await runMigrations();
 });
 beforeEach(async () => {
-  await db().execute("truncate bookings, payments, invoices");
-  await db().update(S.appSettings).set({ nextInvoiceNo: 112, data: {} });
+  await db().execute("truncate quotations, bookings, payments, invoices");
+  await db().update(S.appSettings).set({ nextInvoiceNo: 112, nextQuoteNo: 1, data: {} });
 });
 afterAll(() => db().$client.end());
 
@@ -265,6 +267,54 @@ describe("create invoice in one step", () => {
   it("can hold the date without an invoice", async () => {
     const id = await B.createBooking(ID, details(), quote(), null);
     expect((await get(id)).status).toBe("approved"); expect(await db().select().from(S.invoices)).toHaveLength(0);
+  });
+});
+
+describe("quotations", () => {
+  const Q = () => import("@/lib/quotes"), ID = "22222222-2222-4222-8222-222222222222";
+  it("numbers quotations on their own, once per form, and holds no date", async () => {
+    const { createQuotation } = await Q();
+    const ids = await Promise.all(Array.from({ length: 4 }, () => createQuotation(ID, details(), quote({ extraHours: 1, transportSen: 5000 }))));
+    expect(new Set(ids).size).toBe(1);
+    const other = await createQuotation(ID, details({ phone: "0199999999" }), quote()); // A reused form for another client.
+    const rows = await db().select().from(S.quotations).orderBy(S.quotations.number);
+    expect(rows.map((r) => [r.id === other, r.number])).toEqual([[false, 1], [true, 2]]);
+    expect(rows[0]).toMatchObject({ validUntil: addDays(rows[0].issuedOn, 14), details: { endMin: h(16), packageId: 2 }, quote: { setId: null } });
+    expect(totals(rows[0].snapshot).subtotal).toBe(69900 + 20000 + 5000);
+    expect((await db().select().from(S.appSettings))[0].nextInvoiceNo).toBe(112);
+    expect(await B.monthStatus("2030-05", 2)).toEqual({});
+    const pdf = await renderQuotation(rows[0].number, rows[0].issuedOn, rows[0].validUntil, rows[0].snapshot);
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  });
+  it("becomes one booking at the quoted price, even after the package price changes", async () => {
+    const { createQuotation, acceptQuotation, updateQuotation, quoteState } = await Q();
+    const id = await createQuotation(ID, details(), quote());
+    await db().update(S.packages).set({ priceSen: 99900 }).where(eq(S.packages.id, 2));
+    try {
+      await updateQuotation(id, details({ venue: "Dewan Baru, Klebang" }), quote()); // Same package keeps its quoted price.
+      const ids = await Promise.all([acceptQuotation(id, null), acceptQuotation(id, null)]);
+      expect(new Set(ids).size).toBe(1);
+      expect(await get(ids[0])).toMatchObject({ status: "approved", priceSen: 69900, venue: "Dewan Baru, Klebang" });
+      const [qt] = await db().select().from(S.quotations);
+      expect(quoteState(qt)).toBe("booked");
+      await expect(updateQuotation(id, details(), quote())).rejects.toThrow("already a booking");
+    } finally { await db().update(S.packages).set({ priceSen: 69900 }).where(eq(S.packages.id, 2)); }
+  });
+  it("issues the invoice when the deposit is in, and refuses a full day", async () => {
+    const { createQuotation, acceptQuotation } = await Q();
+    const a = await acceptQuotation(await createQuotation(ID, details(), quote()), { existingNo: null, issuedOn: "2026-12-14" });
+    expect((await get(a)).status).toBe("confirmed");
+    expect((await db().select().from(S.invoices)).map((i) => i.number)).toEqual([112]);
+    await make();
+    const full = await createQuotation(randomUUID(), details({ phone: "0177777777" }), quote());
+    await expect(acceptQuotation(full, null)).rejects.toThrow("No set is free");
+  });
+  it("keeps quotation numbers unique when edited", async () => {
+    const { createQuotation, editQuotationMeta } = await Q();
+    const a = await createQuotation(ID, details(), quote()), b = await createQuotation(randomUUID(), details({ phone: "0177777777" }), quote());
+    await expect(editQuotationMeta(b, 1, "2026-12-01", "2026-12-15")).rejects.toThrow("already used");
+    await expect(editQuotationMeta(a, 9, "2026-12-15", "2026-12-01")).rejects.toThrow("before");
+    await editQuotationMeta(a, 9, "2026-12-01", "2026-12-15");
   });
 });
 

@@ -1,6 +1,7 @@
 import { boolean, date, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { InvoiceSnapshot } from "../invoice";
 import type { Addon } from "../domain";
+import type { Details, Quote } from "../bookings";
 
 export const statusEnum = pgEnum("booking_status", [
   "enquiry", "approved", "receipt_uploaded", "confirmed", "completed", "expired", "cancelled",
@@ -80,11 +81,30 @@ export const invoices = pgTable("invoices", {
   snapshot: jsonb().$type<InvoiceSnapshot>().notNull(),
 });
 
+/**
+ * A price offered before the client commits. It holds no date or set: only a booking does.
+ * details and quote are what the form sent, so the quotation can become a booking later. snapshot is what the PDF prints.
+ */
+export const quotations = pgTable("quotations", {
+  id: uuid().primaryKey().defaultRandom(),
+  number: integer().notNull().unique(),
+  token: text().notNull().unique(),
+  issuedOn: date("issued_on", { mode: "string" }).notNull(),
+  validUntil: date("valid_until", { mode: "string" }).notNull(),
+  details: jsonb().$type<Details>().notNull(),
+  quote: jsonb().$type<Quote>().notNull(),
+  snapshot: jsonb().$type<InvoiceSnapshot>().notNull(),
+  /** Set once the client accepts and the quotation becomes a booking. */
+  bookingId: uuid("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [index("quotations_issued_idx").on(t.issuedOn)]);
+
 /** Single row, id = 1. */
 export const appSettings = pgTable("app_settings", {
   id: integer().primaryKey(),
   data: jsonb().notNull().default({}),
   nextInvoiceNo: integer("next_invoice_no").notNull(),
+  nextQuoteNo: integer("next_quote_no").notNull().default(1),
   lastDigestOn: date("last_digest_on", { mode: "string" }),
 });
 
@@ -92,3 +112,4 @@ export type Booking = typeof bookings.$inferSelect;
 export type Package = typeof packages.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
+export type Quotation = typeof quotations.$inferSelect;

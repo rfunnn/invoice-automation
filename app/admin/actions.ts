@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq, sql } from "drizzle-orm";
 import * as B from "@/lib/bookings";
+import * as Q from "@/lib/quotes";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { appSettings, packages } from "@/lib/db/schema";
@@ -47,6 +48,55 @@ export async function createInvoice(fd: FormData) {
     redirect(`/admin/bookings/${id}`);
   });
 }
+// ---------- quotations ----------
+async function onQuotation(fd: FormData, fn: (id: string) => Promise<Result>) {
+  await requireAdmin();
+  return attempt(async () => {
+    const id = str(fd, "id");
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new UserError("Quotation not found.");
+    const r = await fn(id);
+    revalidatePath("/", "layout");
+    return r;
+  });
+}
+export async function createQuotation(fd: FormData) {
+  await requireAdmin();
+  return attempt(async () => {
+    const formId = str(fd, "formId");
+    if (!/^[0-9a-f-]{36}$/.test(formId)) throw new UserError("Refresh this page and try again.");
+    const id = await Q.createQuotation(formId, parse(detailsSchema, fd), parse(quoteSchema, fd));
+    revalidatePath("/", "layout");
+    redirect(`/admin/quotes/${id}`);
+  });
+}
+export async function saveQuotation(fd: FormData) {
+  return onQuotation(fd, async (id) => { await Q.updateQuotation(id, parse(detailsSchema, fd), parse(quoteSchema, fd)); return { ok: "Saved." }; });
+}
+export async function saveQuotationMeta(fd: FormData) {
+  return onQuotation(fd, async (id) => {
+    const no = str(fd, "number").match(/^(?:quo-?)?0*([1-9]\d{0,6})$/i)?.[1], issuedOn = str(fd, "issuedOn"), validUntil = str(fd, "validUntil");
+    if (!no) throw new UserError("Enter the quotation number like QUO-00012.");
+    if (!isDate(issuedOn) || !isDate(validUntil)) throw new UserError("Choose both dates.");
+    await Q.editQuotationMeta(id, Number(no), issuedOn, validUntil);
+    return { ok: "Saved." };
+  });
+}
+/** The client accepted: the quotation becomes a booking that holds the date, or is confirmed with its invoice. */
+export async function acceptQuotation(fd: FormData) {
+  return onQuotation(fd, async (id) => {
+    const deposit = str(fd, "deposit");
+    if (!["yes", "no"].includes(deposit)) throw new UserError("Choose whether the deposit has arrived.");
+    const bookingId = await Q.acceptQuotation(id, deposit === "yes" ? paidFrom(fd) : null);
+    revalidatePath("/", "layout");
+    redirect(`/admin/bookings/${bookingId}`);
+  });
+}
+export async function deleteQuotation(fd: FormData) {
+  const r = await onQuotation(fd, async (id) => { await Q.deleteQuotation(id); });
+  if (r?.error) return r;
+  redirect("/admin/quotes");
+}
+
 export async function approve(fd: FormData) { return onBooking(fd, async (id) => { await B.saveQuote(id, parse(quoteSchema, fd), true); }); }
 export async function saveQuote(fd: FormData) { return onBooking(fd, async (id) => { await B.saveQuote(id, parse(quoteSchema, fd), false); return { ok: "Saved." }; }); }
 export async function saveDetails(fd: FormData) { return onBooking(fd, async (id) => { await B.updateDetails(id, parse(detailsSchema, fd)); return { ok: "Saved." }; }); }
@@ -103,9 +153,11 @@ export async function saveSettings(fd: FormData) {
     raw.bankQr = now.bankQr;
     const r = settingsSchema.safeParse(raw);
     if (!r.success) throw new UserError(`Please check this setting: ${r.error.issues[0].path.join(".")}.`);
-    const next = Number(str(fd, "nextInvoiceNo"));
+    const next = Number(str(fd, "nextInvoiceNo")), nextQuote = Number(str(fd, "nextQuoteNo"));
     if (!Number.isInteger(next) || next < 1 || next > 9_999_999) throw new UserError("The next invoice number must be a whole number.");
-    await db().update(appSettings).set({ data: r.data, ...(next !== now.nextInvoiceNo && { nextInvoiceNo: next }) }).where(eq(appSettings.id, 1));
+    if (!Number.isInteger(nextQuote) || nextQuote < 1 || nextQuote > 9_999_999) throw new UserError("The next quotation number must be a whole number.");
+    await db().update(appSettings).set({ data: r.data, ...(next !== now.nextInvoiceNo && { nextInvoiceNo: next }),
+      ...(nextQuote !== now.nextQuoteNo && { nextQuoteNo: nextQuote }) }).where(eq(appSettings.id, 1));
     revalidatePath("/", "layout");
     return { ok: "Settings saved." };
   });
