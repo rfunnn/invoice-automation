@@ -19,12 +19,14 @@ export function PeriodSelector({ year, monthNum, view, years }: {
   };
   return (
     <div className="period-sel">
-      <select value={monthNum} aria-label="Month" onChange={(e) => go(year, e.target.value)}>
-        {MONTHS.map((name, i) => {
-          const val = String(i + 1).padStart(2, "0");
-          return <option key={val} value={val}>{name}</option>;
-        })}
-      </select>
+      {view === "month" && (
+        <select value={monthNum} aria-label="Month" onChange={(e) => go(year, e.target.value)}>
+          {MONTHS.map((name, i) => {
+            const val = String(i + 1).padStart(2, "0");
+            return <option key={val} value={val}>{name}</option>;
+          })}
+        </select>
+      )}
       <select value={year} aria-label="Year" onChange={(e) => go(Number(e.target.value), monthNum)}>
         {years.map((y) => <option key={y} value={y}>{y}</option>)}
       </select>

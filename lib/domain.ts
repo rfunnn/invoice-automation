@@ -107,7 +107,7 @@ export const MAX_HOURS = 12, FIRST_START = 8 * 60, LAST_END = 23 * 60; // T&C: s
 
 type Window = { start: number; end: number };
 /** The shifts clients can book online. An event has to start and end inside one of them. */
-export const SHIFTS = [{ key: "am", name: "AM", start: 10 * 60, end: 18 * 60 }, { key: "pm", name: "PM", start: 19 * 60, end: LAST_END }] as const;
+export const SHIFTS = [{ key: "am", name: "AM", start: 10 * 60, end: 17 * 60 }, { key: "pm", name: "PM", start: 18 * 60, end: LAST_END }] as const;
 /** Any time the service runs, for bookings the owner arranges by chat. */
 const ALL_DAY: readonly Window[] = [{ start: FIRST_START, end: LAST_END }];
 

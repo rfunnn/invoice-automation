@@ -31,11 +31,11 @@ describe("availability", () => {
   });
   it("keeps client bookings inside the AM and PM shifts", () => {
     const starts = (n: number, jobs: Parameters<typeof openSlots>[1] = []) => openSlots([1], jobs, n, R, SHIFTS).map((x) => x.start / 60);
-    expect(starts(4)).toEqual([10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 19]);
-    expect(starts(5)).toEqual([10, 10.5, 11, 11.5, 12, 12.5, 13]);
+    expect(starts(4)).toEqual([10, 10.5, 11, 11.5, 12, 12.5, 13, 18, 18.5, 19]);
+    expect(starts(5)).toEqual([10, 10.5, 11, 11.5, 12, 18]);
     expect(openSlots([1], [], 2, R, SHIFTS).find((x) => x.start === h(17))).toBeUndefined();
-    expect(openSlots([1], [], 2, R, SHIFTS).find((x) => x.start === h(10))!.latest).toBe(h(18));
-    // The set still needs 2 hours after an AM event that ends at 6pm.
+    expect(openSlots([1], [], 2, R, SHIFTS).find((x) => x.start === h(10))!.latest).toBe(h(17));
+    // The set still needs 2 hours after a job ending at 6pm (PM start).
     expect(starts(3, [{ setId: 1, startMin: h(14), endMin: h(18) }]).filter((x) => x >= 19)).toEqual([20]);
     const day = [{ setId: 1, startMin: h(12), endMin: h(16) }, { setId: 1, startMin: h(19), endMin: h(23) }];
     expect([dayStatus([1], [], 2, R), dayStatus([1, 2], day, 2, R), dayStatus([1], day, 2, R)]).toEqual([
