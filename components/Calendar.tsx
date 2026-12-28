@@ -10,13 +10,14 @@ const describeDay = (info: DayStatus | undefined, loaded: boolean) => {
   if (!loaded || !info) return "available";
   if (!info.am && !info.pm) return "fully booked";
   const open = [info.am && "AM", info.pm && "PM"].filter(Boolean).join(" and ");
-  return `${info.setIds.length} set${info.setIds.length !== 1 ? "s" : ""} booked, ${open} still open`;
+  const total = new Set([...info.amSetIds, ...info.pmSetIds]).size;
+  return `${total} set${total !== 1 ? "s" : ""} booked, ${open} still open`;
 };
 
 /** A month at a time, showing which dates are taken. Choosing a day fills in the event date. */
 export function Calendar({ today, hours, value, onPick, sets }: {
   today: string; hours: number; value: string; onPick: (day: string) => void;
-  /** Optional: pass booth sets so the legend can show each set's name and colour. */
+  /** Optional: pass booth sets so the legend shows each set's name and colour dot. */
   sets?: { id: number; name: string }[];
 }) {
   const first = today.slice(0, 7), last = addMonths(first, MONTHS_AHEAD);
@@ -68,14 +69,23 @@ export function Calendar({ today, hours, value, onPick, sets }: {
               {info && loaded && (
                 <span className="day-meta" aria-hidden="true">
                   <span className="day-shifts">
-                    <span className={`shift-chip ${info.am ? "open" : "gone"}`}>AM</span>
-                    <span className={`shift-chip ${info.pm ? "open" : "gone"}`}>PM</span>
-                  </span>
-                  {info.setIds.length > 0 && (
-                    <span className="day-dots">
-                      {info.setIds.map((id) => <i key={id} className={`dot-set s${id}`} />)}
+                    <span className={`shift-chip ${info.am ? "open" : "gone"}`}>
+                      AM
+                      {info.amSetIds.length > 0 && (
+                        <span className="shift-dots">
+                          {info.amSetIds.map((id) => <i key={id} className={`dot-set s${id}`} />)}
+                        </span>
+                      )}
                     </span>
-                  )}
+                    <span className={`shift-chip ${info.pm ? "open" : "gone"}`}>
+                      PM
+                      {info.pmSetIds.length > 0 && (
+                        <span className="shift-dots">
+                          {info.pmSetIds.map((id) => <i key={id} className={`dot-set s${id}`} />)}
+                        </span>
+                      )}
+                    </span>
+                  </span>
                 </span>
               )}
             </button>
@@ -89,13 +99,13 @@ export function Calendar({ today, hours, value, onPick, sets }: {
             <li><i className="day some" />Partly booked</li>
             <li><i className="day full" />Fully booked</li>
             <li>
-              <span className="shift-bar-demo"><span className="shift-chip open">AM</span><span className="shift-chip gone">PM</span></span>
-              shift open / full
+              <span className="shift-bar-demo">
+                <span className="shift-chip open">AM<span className="shift-dots"><i className="dot-set s1" /></span></span>
+                <span className="shift-chip gone">PM<span className="shift-dots"><i className="dot-set s2" /></span></span>
+              </span>
+              shift open / full — dot = booked set
             </li>
-            {sets
-              ? sets.map((s) => <li key={s.id}><i className={`dot-set s${s.id}`} /> {s.name}</li>)
-              : <li><i className="dot-set s1" /><i className="dot-set s2" /> dots = booked sets</li>
-            }
+            {sets && sets.map((s) => <li key={s.id}><i className={`dot-set s${s.id}`} /> {s.name}</li>)}
           </ul>
       }
     </section>

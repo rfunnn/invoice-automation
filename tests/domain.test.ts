@@ -40,8 +40,8 @@ describe("availability", () => {
     const day = [{ setId: 1, startMin: h(12), endMin: h(16) }, { setId: 1, startMin: h(19), endMin: h(23) }];
     expect([dayStatus([1], [], 2, R), dayStatus([1, 2], day, 2, R), dayStatus([1], day, 2, R)]).toEqual([
       null,
-      { setIds: [1], am: true, pm: true },
-      { setIds: [1], am: false, pm: false },
+      { amSetIds: [1], pmSetIds: [1], am: true, pm: true },
+      { amSetIds: [1], pmSetIds: [1], am: false, pm: false },
     ]);
   });
   it("matches hours to a package and extra hours", () => {

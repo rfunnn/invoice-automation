@@ -130,14 +130,18 @@ export const openStarts = (sets: number[], jobs: Job[], hours: number, r: Rules)
 /** How many months ahead clients can look in the calendar. */
 export const MONTHS_AHEAD = 24;
 /** Per-day availability info sent to the client calendar. Only included when the day has at least one booking. */
-export type DayStatus = { setIds: number[]; am: boolean; pm: boolean };
+export type DayStatus = { amSetIds: number[]; pmSetIds: number[]; am: boolean; pm: boolean };
 /** How busy a day is for clients. Returns null when the day has no bookings (fully open). */
 export function dayStatus(sets: number[], jobs: Job[], hours: number, r: Rules): DayStatus | null {
   if (!jobs.length) return null;
-  const setIds = [...new Set(jobs.map((j) => j.setId).filter((id): id is number => id !== null))];
+  // Jobs starting before the AM/PM midpoint (18:30) are considered AM, everything after is PM.
+  const mid = (SHIFTS[0].end + SHIFTS[1].start) / 2;
+  const ids = (js: Job[]) => [...new Set(js.map((j) => j.setId).filter((id): id is number => id !== null))];
+  const amSetIds = ids(jobs.filter((j) => j.startMin < mid));
+  const pmSetIds = ids(jobs.filter((j) => j.startMin >= mid));
   const amOpen = openSlots(sets, jobs, hours, r, [SHIFTS[0]]).length > 0;
   const pmOpen = openSlots(sets, jobs, hours, r, [SHIFTS[1]]).length > 0;
-  return { setIds, am: amOpen, pm: pmOpen };
+  return { amSetIds, pmSetIds, am: amOpen, pm: pmOpen };
 }
 
 /** The longest package that fits the hours wanted, plus extra hours for the rest. Undefined when it's shorter than every package. */
