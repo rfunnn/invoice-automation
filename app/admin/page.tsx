@@ -3,6 +3,7 @@ import Link from "next/link";
 import { asc, inArray } from "drizzle-orm";
 import { BookingRows } from "@/components/BookingRows";
 import { CopyButton } from "@/components/CopyButton";
+import { PeriodSelector } from "@/components/PeriodSelector";
 import { SalesChart } from "@/components/SalesChart";
 import { isAdmin } from "@/lib/auth";
 import { paidIds, releaseExpired, upcoming } from "@/lib/bookings";
@@ -45,6 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const paid = await paidIds(next.map((b) => b.id)), m = sales.find((x) => x.month === month)!;
   const lastYear = Math.max(thisYear, Number(next.at(-1)?.eventDate.slice(0, 4) ?? 0));
+  const availableYears = Array.from({ length: Math.max(lastYear, thisYear) - 2024 + 1 }, (_, i) => 2024 + i);
   const name = new Date(month + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
   const total = sales.reduce((n, x) => n + x.sen, 0), count = sales.reduce((n, x) => n + x.count, 0);
   const packs = [...m.packages].sort((a, b) => b[1].count - a[1].count);
@@ -60,11 +62,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <section className="stack">
       <div className="head">
         <h2>{view === "month" ? name : view === "year" ? `${year}` : "All time"}</h2>
-        <nav className="seg" aria-label="Revenue period">
-          <Link href={adminUrl({ view: "month" })} scroll={false} aria-current={view === "month" ? "page" : undefined}>Month</Link>
-          <Link href={adminUrl({ view: "year" })} scroll={false} aria-current={view === "year" ? "page" : undefined}>Year</Link>
-          <Link href={adminUrl({ view: "all" })} scroll={false} aria-current={view === "all" ? "page" : undefined}>All time</Link>
-        </nav>
+        <div className="period-controls">
+          <PeriodSelector year={year} monthNum={month.slice(5)} view={view} years={availableYears} />
+          <nav className="seg" aria-label="Revenue period">
+            <Link href={adminUrl({ view: "month" })} scroll={false} aria-current={view === "month" ? "page" : undefined}>Month</Link>
+            <Link href={adminUrl({ view: "year" })} scroll={false} aria-current={view === "year" ? "page" : undefined}>Year</Link>
+            <Link href={adminUrl({ view: "all" })} scroll={false} aria-current={view === "all" ? "page" : undefined}>All time</Link>
+          </nav>
+        </div>
       </div>
       {view === "month" && (
         <dl className="totals">

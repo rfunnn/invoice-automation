@@ -142,6 +142,9 @@ label.agree{display:flex;gap:12px;align-items:flex-start;font-weight:400}
 .seg a+a{border-left:1px solid var(--line)}
 .seg a[aria-current=page]{background:var(--brand);color:#fff;font-weight:600}
 .seg a:hover:not([aria-current]){background:var(--tint);color:var(--ink)}
+.period-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.period-sel{display:flex;gap:6px;align-items:center}
+.period-sel select{width:auto;min-height:36px;padding:4px 10px;font-size:.9rem}
 .filters{align-items:center}.filters label{white-space:nowrap;display:flex;align-items:center;gap:8px;font-weight:400}.filters label input{flex:0 1 160px}
 .rows.with-inv a{grid-template-columns:112px 96px 64px 1fr auto}.pill.set-a{background:var(--brand);color:#fff}.pill.set-b{background:#24505c;color:#fff}.inv{font-weight:600}
 .message{font-variant-numeric:tabular-nums}
