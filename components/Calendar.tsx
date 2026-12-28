@@ -10,11 +10,15 @@ const describeDay = (info: DayStatus | undefined, loaded: boolean) => {
   if (!loaded || !info) return "available";
   if (!info.am && !info.pm) return "fully booked";
   const open = [info.am && "AM", info.pm && "PM"].filter(Boolean).join(" and ");
-  return `${info.sets} set${info.sets !== 1 ? "s" : ""} booked, ${open} still open`;
+  return `${info.setIds.length} set${info.setIds.length !== 1 ? "s" : ""} booked, ${open} still open`;
 };
 
 /** A month at a time, showing which dates are taken. Choosing a day fills in the event date. */
-export function Calendar({ today, hours, value, onPick }: { today: string; hours: number; value: string; onPick: (day: string) => void }) {
+export function Calendar({ today, hours, value, onPick, sets }: {
+  today: string; hours: number; value: string; onPick: (day: string) => void;
+  /** Optional: pass booth sets so the legend can show each set's name and colour. */
+  sets?: { id: number; name: string }[];
+}) {
   const first = today.slice(0, 7), last = addMonths(first, MONTHS_AHEAD);
   const [month, setMonth] = useState(first);
   const [seen, setSeen] = useState<Record<string, Days>>({});
@@ -67,9 +71,9 @@ export function Calendar({ today, hours, value, onPick }: { today: string; hours
                     <span className={`shift-chip ${info.am ? "open" : "gone"}`}>AM</span>
                     <span className={`shift-chip ${info.pm ? "open" : "gone"}`}>PM</span>
                   </span>
-                  {info.sets > 0 && (
+                  {info.setIds.length > 0 && (
                     <span className="day-dots">
-                      {Array.from({ length: info.sets }, (_, j) => <i key={j} className="dot-set" />)}
+                      {info.setIds.map((id) => <i key={id} className={`dot-set s${id}`} />)}
                     </span>
                   )}
                 </span>
@@ -84,8 +88,14 @@ export function Calendar({ today, hours, value, onPick }: { today: string; hours
             <li><i className="day" />Available</li>
             <li><i className="day some" />Partly booked</li>
             <li><i className="day full" />Fully booked</li>
-            <li><span className="shift-chip open">AM</span> <span className="shift-chip gone">PM</span> shift open / full</li>
-            <li><i className="dot-set" /> dot = one set booked</li>
+            <li>
+              <span className="shift-bar-demo"><span className="shift-chip open">AM</span><span className="shift-chip gone">PM</span></span>
+              shift open / full
+            </li>
+            {sets
+              ? sets.map((s) => <li key={s.id}><i className={`dot-set s${s.id}`} /> {s.name}</li>)
+              : <li><i className="dot-set s1" /><i className="dot-set s2" /> dots = booked sets</li>
+            }
           </ul>
       }
     </section>

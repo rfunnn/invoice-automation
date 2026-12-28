@@ -12,9 +12,11 @@ type Values = { name: string; phone: string; category: string; venue: string; st
 const BLANK: Values = { name: "", phone: "", category: "Wedding", venue: "", state: "Melaka", eventDate: "", startMin: "", setting: "Indoor", notes: "" };
 const ALL_TIMES = Array.from({ length: 27 }, (_, i) => 480 + i * 30);
 
-export function BookingForm({ action, packages, today, mode, initial, id, invoice, endMin, fixedHours, hourSen = 0, waPhone, included }: {
+export function BookingForm({ action, packages, today, mode, initial, id, invoice, endMin, fixedHours, hourSen = 0, waPhone, included, clientSets }: {
   /** Client only: the business WhatsApp number the details are sent to, and what every package includes. */
   waPhone?: string; included?: string[];
+  /** Client only: booth sets shown in the calendar legend. */
+  clientSets?: { id: number; name: string }[];
   /** Edit only: the saved end time, and whether the hours are already priced and so can't change here. */
   endMin?: number | null; fixedHours?: boolean;
   /** Client only: price of an extra hour. */
@@ -104,7 +106,7 @@ export function BookingForm({ action, packages, today, mode, initial, id, invoic
       <ActionForm action={client || !action ? sendOnWhatsApp : action} className="form" submit={client ? "Send details on WhatsApp" : mode === "edit" ? "Save details" : quoting ? (id ? "Save quotation" : "Create quotation") : deposit === "no" ? "Hold this date" : "Create invoice"}
         confirm={mode === "new" || quoting ? transportCheck(v.state) : undefined} busy={client ? "Opening WhatsApp…" : "Saving…"}>
         {id && <input type="hidden" name="id" value={id} />}
-        {client && <Calendar today={today} hours={shortest} value={v.eventDate} onPick={(eventDate) => setV((o) => ({ ...o, eventDate }))} />}
+        {client && <Calendar today={today} hours={shortest} value={v.eventDate} onPick={(eventDate) => setV((o) => ({ ...o, eventDate }))} sets={clientSets} />}
         {client && <p className="hint">Subject to availability and changes. For further confirmation, kindly WhatsApp us.</p>}
         {client && !!included?.length && <section><h2>In every package</h2><ul>{included.map((x) => <li key={x}>{x}</li>)}</ul></section>}
         {client && (

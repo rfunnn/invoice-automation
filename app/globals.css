@@ -72,16 +72,20 @@ button.day:disabled{color:#9a8470;cursor:default}
 .day.full,button.day.full:disabled{background:var(--bad-bg);color:var(--bad);text-decoration:line-through}
 button.day[aria-pressed=true]{background:var(--brand);color:#fff;font-weight:700}
 .day-num{line-height:1.2}
-.day-meta{display:flex;flex-direction:column;align-items:center;gap:1px}
-.day-shifts{display:flex;gap:2px}
-.shift-chip{font-size:.55rem;font-weight:800;padding:1px 2px;border-radius:2px;line-height:1.4;letter-spacing:.01em}
+.day-meta{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
+.day-shifts{display:flex;width:100%;border-radius:3px;overflow:hidden;gap:1px;background:var(--line)}
+.shift-chip{flex:1;text-align:center;font-size:.55rem;font-weight:800;padding:2px 0;line-height:1.4;letter-spacing:.01em}
 .shift-chip.open{background:var(--good-bg);color:var(--good)}
 .shift-chip.gone{background:var(--bad-bg);color:var(--bad)}
-button.day[aria-pressed=true] .shift-chip.open{background:rgba(255,255,255,.25);color:#fff}
+button.day[aria-pressed=true] .shift-chip.open{background:rgba(255,255,255,.3);color:#fff}
 button.day[aria-pressed=true] .shift-chip.gone{background:rgba(0,0,0,.2);color:rgba(255,255,255,.65)}
-.day-dots{display:flex;gap:2px}
-.dot-set{display:inline-block;width:4px;height:4px;border-radius:50%;background:var(--warn)}
+.day-dots{display:flex;gap:3px}
+.dot-set{display:inline-block;width:5px;height:5px;border-radius:50%}
+.dot-set.s1{background:#1e6fbf}
+.dot-set.s2{background:#9333ea}
+.dot-set:not(.s1,.s2){background:var(--warn)}
 button.day[aria-pressed=true] .dot-set{background:#fff}
+.shift-bar-demo{display:inline-flex;border-radius:3px;overflow:hidden;gap:1px;background:var(--line);vertical-align:middle}
 .cal-key{list-style:none;margin:0;padding:12px 0 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.88rem;color:var(--soft)}
 .cal-key li{display:flex;align-items:center;gap:6px}
 .cal-key .day{min-height:0;width:22px;height:22px;border-color:var(--line);border-radius:5px;padding:0;display:block}
