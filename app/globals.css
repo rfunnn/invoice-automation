@@ -137,6 +137,11 @@ label.agree{display:flex;gap:12px;align-items:flex-start;font-weight:400}
 .pill{font-size:.84rem;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--tint);color:var(--soft);white-space:nowrap}
 .pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.good{background:var(--good-bg);color:var(--good)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
 .filters{display:flex;flex-wrap:wrap;gap:10px}.filters input{flex:1 1 220px;width:auto!important}.filters select{width:auto;flex:0 1 190px}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;align-self:flex-start;flex-shrink:0}
+.seg a{padding:6px 14px;font-size:.88rem;color:var(--soft);text-decoration:none;line-height:1.5;white-space:nowrap}
+.seg a+a{border-left:1px solid var(--line)}
+.seg a[aria-current=page]{background:var(--brand);color:#fff;font-weight:600}
+.seg a:hover:not([aria-current]){background:var(--tint);color:var(--ink)}
 .filters{align-items:center}.filters label{white-space:nowrap;display:flex;align-items:center;gap:8px;font-weight:400}.filters label input{flex:0 1 160px}
 .rows.with-inv a{grid-template-columns:112px 96px 64px 1fr auto}.pill.set-a{background:var(--brand);color:#fff}.pill.set-b{background:#24505c;color:#fff}.inv{font-weight:600}
 .message{font-variant-numeric:tabular-nums}
