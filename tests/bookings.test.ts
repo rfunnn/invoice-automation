@@ -36,16 +36,17 @@ afterAll(() => db().$client.end());
 describe("client calendar", () => {
   it("shows a day as partly booked until nothing fits, and frees it after a cancellation", async () => {
     const rest = () => B.monthStatus("2030-05", 2);
+    const isOpen = (info: { am: boolean; pm: boolean } | undefined) => !!(info?.am || info?.pm);
     expect(await rest()).toEqual({});
     const b = await make({ startMin: h(12) }, { packageId: 3 });
     await make({ eventDate: "2030-06-01" });
-    expect(await rest()).toEqual({ [DAY]: "some" });
+    expect(isOpen((await rest())[DAY])).toBe(true);
     await make({ startMin: h(12) }, { packageId: 3 });
-    expect((await rest())[DAY]).toBe("some"); // The evening is still open.
+    expect((await rest())[DAY]?.pm).toBe(true); // The evening is still open.
     for (let i = 0; i < 2; i++) await make({ startMin: h(18) }, { packageId: 3 });
-    expect(await rest()).toEqual({ [DAY]: "full" });
+    expect(await rest()).toEqual({ [DAY]: expect.objectContaining({ am: false, pm: false }) });
     await B.cancelBooking(b.id);
-    expect((await rest())[DAY]).toBe("some");
+    expect(isOpen((await rest())[DAY])).toBe(true);
   });
   it("ignores enquiries, which don't hold a date", async () => {
     await B.createEnquiry(details(), false);

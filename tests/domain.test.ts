@@ -38,7 +38,11 @@ describe("availability", () => {
     // The set still needs 2 hours after an AM event that ends at 6pm.
     expect(starts(3, [{ setId: 1, startMin: h(14), endMin: h(18) }]).filter((x) => x >= 19)).toEqual([20]);
     const day = [{ setId: 1, startMin: h(12), endMin: h(16) }, { setId: 1, startMin: h(19), endMin: h(23) }];
-    expect([dayStatus([1], [], 2, R), dayStatus([1, 2], day, 2, R), dayStatus([1], day, 2, R)]).toEqual([null, "some", "full"]);
+    expect([dayStatus([1], [], 2, R), dayStatus([1, 2], day, 2, R), dayStatus([1], day, 2, R)]).toEqual([
+      null,
+      { sets: 1, am: true, pm: true },
+      { sets: 1, am: false, pm: false },
+    ]);
   });
   it("matches hours to a package and extra hours", () => {
     const packs = [2, 3, 4].map((hours) => ({ hours }));

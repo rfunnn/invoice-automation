@@ -65,16 +65,27 @@ details>label+*,details>*+.btn{margin-top:14px}
 .cal-head button:hover:enabled{background:var(--tint)}.cal-head button:disabled{opacity:.35;cursor:default}
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 .cal-week{color:var(--soft);font-size:.84rem;padding-bottom:4px}
-.day{position:relative;min-height:46px;padding:0;border:1px solid transparent;border-radius:var(--r);background:none;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
-button.day{cursor:pointer}button.day:hover:enabled{border-color:var(--brand)}
+.day{position:relative;min-height:56px;padding:4px 2px;border:1px solid transparent;border-radius:var(--r);background:none;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+button.day{cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}button.day:hover:enabled{border-color:var(--brand)}
 button.day:disabled{color:#9a8470;cursor:default}
-.day.some{background:var(--warn-bg)}.day.some::after{content:"";position:absolute;left:50%;bottom:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--warn)}
+.day.some{background:var(--warn-bg)}
 .day.full,button.day.full:disabled{background:var(--bad-bg);color:var(--bad);text-decoration:line-through}
-button.day[aria-pressed=true]{background:var(--brand);color:#fff;font-weight:700}button.day.some[aria-pressed=true]::after{background:#fff}
+button.day[aria-pressed=true]{background:var(--brand);color:#fff;font-weight:700}
+.day-num{line-height:1.2}
+.day-meta{display:flex;flex-direction:column;align-items:center;gap:1px}
+.day-shifts{display:flex;gap:2px}
+.shift-chip{font-size:.55rem;font-weight:800;padding:1px 2px;border-radius:2px;line-height:1.4;letter-spacing:.01em}
+.shift-chip.open{background:var(--good-bg);color:var(--good)}
+.shift-chip.gone{background:var(--bad-bg);color:var(--bad)}
+button.day[aria-pressed=true] .shift-chip.open{background:rgba(255,255,255,.25);color:#fff}
+button.day[aria-pressed=true] .shift-chip.gone{background:rgba(0,0,0,.2);color:rgba(255,255,255,.65)}
+.day-dots{display:flex;gap:2px}
+.dot-set{display:inline-block;width:4px;height:4px;border-radius:50%;background:var(--warn)}
+button.day[aria-pressed=true] .dot-set{background:#fff}
 .cal-key{list-style:none;margin:0;padding:12px 0 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.88rem;color:var(--soft)}
-.cal-key li{display:flex;align-items:center;gap:8px}
-.cal-key .day{min-height:0;width:22px;height:22px;border-color:var(--line);border-radius:5px}
-.cal-key .some::after{bottom:7px}.cal-key .full::after{content:"";position:absolute;left:3px;right:3px;top:9px;height:1px;background:var(--bad)}
+.cal-key li{display:flex;align-items:center;gap:6px}
+.cal-key .day{min-height:0;width:22px;height:22px;border-color:var(--line);border-radius:5px;padding:0;display:block}
+.cal-key .full::after{content:"";position:absolute;left:3px;right:3px;top:9px;height:1px;background:var(--bad)}
 
 /* client pages */
 /* The carved eave (papan cantik) of the pavilion in the logo. */

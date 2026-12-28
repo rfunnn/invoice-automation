@@ -129,11 +129,15 @@ export const openStarts = (sets: number[], jobs: Job[], hours: number, r: Rules)
 
 /** How many months ahead clients can look in the calendar. */
 export const MONTHS_AHEAD = 24;
-export type DayStatus = "some" | "full";
-/** How busy a day is for clients. With two sets, a day with a booking often still has room, so it's only full when no shift fits. */
+/** Per-day availability info sent to the client calendar. Only included when the day has at least one booking. */
+export type DayStatus = { sets: number; am: boolean; pm: boolean };
+/** How busy a day is for clients. Returns null when the day has no bookings (fully open). */
 export function dayStatus(sets: number[], jobs: Job[], hours: number, r: Rules): DayStatus | null {
-  if (!openSlots(sets, jobs, hours, r, SHIFTS).length) return "full";
-  return jobs.length ? "some" : null;
+  if (!jobs.length) return null;
+  const usedSets = new Set(jobs.map((j) => j.setId).filter((id): id is number => id !== null)).size;
+  const amOpen = openSlots(sets, jobs, hours, r, [SHIFTS[0]]).length > 0;
+  const pmOpen = openSlots(sets, jobs, hours, r, [SHIFTS[1]]).length > 0;
+  return { sets: usedSets, am: amOpen, pm: pmOpen };
 }
 
 /** The longest package that fits the hours wanted, plus extra hours for the rest. Undefined when it's shorter than every package. */
