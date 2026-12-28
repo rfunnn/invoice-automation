@@ -46,7 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const paid = await paidIds(next.map((b) => b.id)), m = sales.find((x) => x.month === month)!;
   const lastYear = Math.max(thisYear, Number(next.at(-1)?.eventDate.slice(0, 4) ?? 0));
-  const availableYears = Array.from({ length: Math.max(lastYear, thisYear) - 2024 + 1 }, (_, i) => 2024 + i);
+  const availableYears = Array.from({ length: Math.max(lastYear, thisYear) - 2026 + 1 }, (_, i) => 2026 + i);
   const name = new Date(month + "-01T00:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
   const total = sales.reduce((n, x) => n + x.sen, 0), count = sales.reduce((n, x) => n + x.count, 0);
   const packs = [...m.packages].sort((a, b) => b[1].count - a[1].count);
